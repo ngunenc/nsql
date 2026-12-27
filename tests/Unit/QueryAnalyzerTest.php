@@ -121,6 +121,13 @@ class QueryAnalyzerTest extends TestCase
         $this->assertNotContains('delete_without_where', self::types((new QueryAnalyzer('pgsql'))->analyze_query($sql)));
     }
 
+    public function test_hex_escape_is_reported_as_encoded_payload(): void
+    {
+        $report = (new QueryAnalyzer())->analyze_query('SELECT id FROM users WHERE name = \'\x41\'');
+
+        $this->assertContains('encoded_payload', self::types($report));
+    }
+
     public function test_complexity_and_length(): void
     {
         $joins = 'SELECT a.id FROM a JOIN b ON b.a = a.id JOIN c ON c.b = b.id JOIN d ON d.c = c.id JOIN e ON e.d = d.id';

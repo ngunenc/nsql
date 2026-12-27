@@ -68,7 +68,7 @@ class QueryAnalyzer
         'time_based_injection' => '/\b(?:AND|OR)\s+(?:SLEEP|BENCHMARK|WAITFOR|PG_SLEEP)\s*\(/i', // Time-based injection
         'stacked_queries' => '/;\s*(?:SELECT|INSERT|UPDATE|DELETE|DROP|CREATE|ALTER)\b/i', // Stacked queries
         'second_order_injection' => '/\'\s*\+\s*[^+]*\+\s*\'/i', // Second-order injection pattern
-        'encoded_payload' => '/%[0-9a-fA-F]{2}|\\x[0-9a-fA-F]{2}/i', // URL/Hex encoded payload
+        'encoded_payload' => '/%[0-9a-fA-F]{2}|\\\\x[0-9a-fA-F]{2}/i', // URL/Hex encoded payload
     ];
 
     private array $risk_levels = [

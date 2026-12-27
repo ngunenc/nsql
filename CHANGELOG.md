@@ -9,6 +9,7 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 ## [2.8.1] - 2026-12-27
 
 ### Fixed
+- **`QueryAnalyzer`**: `encoded_payload` deseni `\x41` biçimini yakalamıyordu ve yeni PCRE2 sürümlerinde derlenemeyip uyarı veriyordu.
 - `exists()`: takma ada başvuran `HAVING` sorgusunda SQLite'ta yanlış `true` dönmez, MySQL'de hata vermez; çok kolonlu `union()` sonrası hata fırlatmaz.
 - `pluck()` / `value()`: `union()` ve takma adlı `having()` ile çalışır. Bu durumda istenen kolon `select()` listesinde yoksa `InvalidArgumentException` fırlatılır.
 - Cache tablo çıkarımı: çok tablolu `UPDATE a, b` tüm tabloları yakalar; PostgreSQL `ONLY` tablo adı sayılmaz.

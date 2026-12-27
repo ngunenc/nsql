@@ -28,7 +28,12 @@ class AuditLoggerTest extends TestCase
     {
         Config::set('log_max_size', $this->previous_max_size);
         foreach (glob($this->dir . DIRECTORY_SEPARATOR . '*') ?: [] as $path) {
-            unlink($path);
+            if (is_dir($path)) {
+                array_map('unlink', glob($path . DIRECTORY_SEPARATOR . '*') ?: []);
+                rmdir($path);
+            } else {
+                unlink($path);
+            }
         }
         @rmdir($this->dir);
         unset($_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_USER_AGENT']);
