@@ -24,16 +24,6 @@ class SecurityManager
     }
 
     /**
-     * Güvenli oturum başlatma.
-     *
-     * @deprecated 1.5.30 `Session::start()` / `SessionManager` kullanın; bu metot ona delege eder.
-     */
-    public static function secure_session_start(array $config = []): void
-    {
-        Session::start($config);
-    }
-
-    /**
      * Oturum ID'sini güvenli şekilde yenile
      */
     public static function regenerate_session_id(): void

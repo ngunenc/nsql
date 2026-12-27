@@ -35,14 +35,14 @@ class RemovedApiTest extends TestCase
                 'csrf_token', 'validate_csrf',
             ],
             SecurityManager::class => [
-                'enforce_prepared_statement', 'check_query_security', 'prepare_safe_query', 'sanitize_sql_params',
+                'secure_session_start', 'enforce_prepared_statement', 'check_query_security', 'prepare_safe_query', 'sanitize_sql_params',
             ],
         ];
 
         $cases = [];
         foreach ($methods as $class => $names) {
             foreach ($names as $name) {
-                $cases[$name] = [$class, $name];
+                $cases["{$class}::{$name}"] = [$class, $name];
             }
         }
 
