@@ -6,6 +6,9 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+### Changed
+- Debug çıktısının CSS'i `src/database/templates/debug.css` dosyasına taşındı; parametre tipi belirleme tek trait'te.
+
 ### Removed (geriye uyumsuz)
 - `ErrorHandlingTrait`, transaction takma adları, `SecurityManager` regex SQL kontrolleri, `sanitize_sql_params()`, `preload_query()`, `warm_cache_for_table()`, `warm_cache_all_tables()`, `set_cache_warming_strategy()`. Karşılıkları: [UPGRADE.md](UPGRADE.md).
 

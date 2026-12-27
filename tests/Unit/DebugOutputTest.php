@@ -39,6 +39,29 @@ class DebugOutputTest extends TestCase
         $this->assertSame(E_USER_NOTICE, $notices[0][0]);
     }
 
+    public function test_debug_output_uses_separate_stylesheet(): void
+    {
+        if (! extension_loaded('pdo_sqlite')) {
+            $this->markTestSkipped('pdo_sqlite gerekli');
+        }
+        Config::set_environment('testing');
+        Config::set_project_root(dirname(__DIR__, 2));
+        $db = new Nsql(db: ':memory:', driver: 'sqlite', debug: true);
+        $db->get_results('SELECT 1 AS a');
+
+        ob_start();
+        try {
+            $db->debug();
+        } finally {
+            $output = (string) ob_get_clean();
+        }
+
+        $css = dirname(__DIR__, 2) . '/src/database/templates/debug.css';
+        $this->assertFileExists($css);
+        $this->assertStringContainsString("<style>\n" . file_get_contents($css) . '</style>', $output);
+        $this->assertStringContainsString('<div class="nsql-debug">', $output);
+    }
+
     /**
      * Debug kapalıyken get_results() sonucu nesnede tutuluyordu: çağıran bıraksa da bellek boşalmıyordu.
      */
