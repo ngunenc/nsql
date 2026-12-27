@@ -5,7 +5,7 @@ namespace nsql\database\traits;
 use nsql\database\Config;
 use nsql\database\events\QueryEvent;
 use nsql\database\logging\Logger;
-use nsql\database\security\SensitiveDataFilter;
+use nsql\database\sql\SensitiveDataFilter;
 use PDOStatement;
 
 /**

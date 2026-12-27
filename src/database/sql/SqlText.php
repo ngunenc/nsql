@@ -1,6 +1,8 @@
 <?php
 
-namespace nsql\database\security;
+// phpcs:disable PSR1.Files.SideEffects -- dosya sonundaki class_alias eski adı tanımlar
+
+namespace nsql\database\sql;
 
 /**
  * SQL metni üzerinde sözdizimsel ön işlem: literal / yorum ayıklama ve üst seviye (subquery dışı) metin.
@@ -51,3 +53,6 @@ final class SqlText
         return $stripped;
     }
 }
+
+// 2.x namespace'i için takma ad (4.0'da kaldırılacak).
+class_alias(SqlText::class, 'nsql\database\security\SqlText');

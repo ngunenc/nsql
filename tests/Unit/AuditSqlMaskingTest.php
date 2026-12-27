@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use nsql\database\security\SensitiveDataFilter;
+use nsql\database\sql\SensitiveDataFilter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

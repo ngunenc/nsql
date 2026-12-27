@@ -18,6 +18,9 @@ Geriye uyumsuz değişiklikler:
 tablosu "Sınıf adları (PascalCase)" bölümündedir. `new nsql()` ve `config::get()` yazımlarını da `Nsql` / `Config` yapın:
 sınıf dosyası henüz yüklenmemişse, büyük/küçük harf duyarlı dosya sistemlerinde (Linux) küçük harfli ad bulunamaz.
 
+**`nsql\database\security` → `nsql\database\sql`:** `QueryAnalyzer`, `SensitiveDataFilter` ve `SqlText` taşındı. Eski adlar
+3.x boyunca takma ad olarak çalışır, 4.0'da kaldırılacak; `use` satırlarını güncelleyin.
+
 ## 2.8 → 2.9
 
 Kod değişikliği gerekmez. Davranış değişiklikleri:

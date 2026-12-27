@@ -1,6 +1,8 @@
 <?php
 
-namespace nsql\database\security;
+// phpcs:disable PSR1.Files.SideEffects -- dosya sonundaki class_alias eski adı tanımlar
+
+namespace nsql\database\sql;
 
 class QueryAnalyzer
 {
@@ -422,3 +424,6 @@ class QueryAnalyzer
         ];
     }
 }
+
+// 2.x namespace'i için takma ad (4.0'da kaldırılacak).
+class_alias(QueryAnalyzer::class, 'nsql\database\security\QueryAnalyzer');

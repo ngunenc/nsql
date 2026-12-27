@@ -3,7 +3,7 @@
 namespace nsql\database\traits;
 
 use nsql\database\exceptions\QueryException;
-use nsql\database\security\QueryAnalyzer;
+use nsql\database\sql\QueryAnalyzer;
 
 /**
  * Regex tabanlı sorgu denetimi (tanı aracı). Varsayılan kapalıdır; enable_query_analysis() ile her

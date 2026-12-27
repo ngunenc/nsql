@@ -1476,7 +1476,7 @@ class QueryBuilder
         // Raw ifadelerde (where_raw, select_raw, order_by_raw, join closure) kalan çıplak `?` konumsal
         // parametre sırasını kaydırır: anlaşılır hata ver. `??` (PostgreSQL jsonb operatörü için PDO kaçışı)
         // ve literal / yorum içindeki `?` sayılmaz.
-        $placeholders = preg_match_all('/(?<!\?)\?(?!\?)/', \nsql\database\security\SqlText::strip($sql, false));
+        $placeholders = preg_match_all('/(?<!\?)\?(?!\?)/', \nsql\database\sql\SqlText::strip($sql, false));
         if ($placeholders !== count($params)) {
             throw new \InvalidArgumentException(
                 'Raw SQL içinde `?` kullanılamaz; değerleri isimli binding (`:ad`) ile verin '

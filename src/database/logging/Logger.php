@@ -107,7 +107,7 @@ class Logger
             'level' => self::$level_names[$level] ?? 'UNKNOWN',
             'level_code' => $level,
             'message' => $message,
-            'context' => \nsql\database\security\SensitiveDataFilter::mask_array($context),
+            'context' => \nsql\database\sql\SensitiveDataFilter::mask_array($context),
             'environment' => Config::get_environment(),
             'memory_usage' => memory_get_usage(true),
             'peak_memory' => memory_get_peak_usage(true),

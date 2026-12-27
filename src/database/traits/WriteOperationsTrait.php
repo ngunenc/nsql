@@ -4,7 +4,7 @@ namespace nsql\database\traits;
 
 use nsql\database\drivers\InsertId;
 use nsql\database\exceptions\QueryException;
-use nsql\database\security\SensitiveDataFilter;
+use nsql\database\sql\SensitiveDataFilter;
 
 /**
  * Ham SQL yazma işlemleri: insert, batch_insert, batch_update, statement, update, delete.

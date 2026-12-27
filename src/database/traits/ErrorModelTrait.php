@@ -6,7 +6,7 @@ use Exception;
 use nsql\database\Config;
 use nsql\database\exceptions\QueryException;
 use nsql\database\logging\Logger;
-use nsql\database\security\SensitiveDataFilter;
+use nsql\database\sql\SensitiveDataFilter;
 use PDOException;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;

@@ -1,6 +1,8 @@
 <?php
 
-namespace nsql\database\security;
+// phpcs:disable PSR1.Files.SideEffects -- dosya sonundaki class_alias eski adı tanımlar
+
+namespace nsql\database\sql;
 
 use nsql\database\Config;
 
@@ -359,3 +361,6 @@ class SensitiveDataFilter
         }
     }
 }
+
+// 2.x namespace'i için takma ad (4.0'da kaldırılacak).
+class_alias(SensitiveDataFilter::class, 'nsql\database\security\SensitiveDataFilter');

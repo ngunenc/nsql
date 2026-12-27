@@ -295,7 +295,7 @@ $sm->regenerate_id();
 ### Input Filtreleme
 
 ```php
-use nsql\database\security\SensitiveDataFilter;
+use nsql\database\sql\SensitiveDataFilter;
 
 $filter = new SensitiveDataFilter();
 $temiz_veri = $filter->clean($_POST['user_input']);

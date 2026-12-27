@@ -358,7 +358,7 @@ class Nsql
      */
     public function __debugInfo(): array
     {
-        $mask = \nsql\database\security\SensitiveDataFilter::MASK;
+        $mask = \nsql\database\sql\SensitiveDataFilter::MASK;
         $info = get_object_vars($this);
 
         if (($info['pass'] ?? null) !== null) {
@@ -386,7 +386,7 @@ class Nsql
             if (is_array($value)) {
                 $values[$key] = self::mask_credentials($value);
             } elseif (in_array(strtolower((string) $key), ['pass', 'password', 'pwd'], true) && $value !== null) {
-                $values[$key] = \nsql\database\security\SensitiveDataFilter::MASK;
+                $values[$key] = \nsql\database\sql\SensitiveDataFilter::MASK;
             }
         }
 

@@ -4,7 +4,7 @@ namespace nsql\database\traits;
 
 use InvalidArgumentException;
 use nsql\database\Config;
-use nsql\database\security\SensitiveDataFilter;
+use nsql\database\sql\SensitiveDataFilter;
 use PDO;
 use PDOStatement;
 

@@ -2,7 +2,7 @@
 
 namespace nsql\database\traits;
 
-use nsql\database\security\SensitiveDataFilter;
+use nsql\database\sql\SensitiveDataFilter;
 use PDOException;
 use PDOStatement;
 

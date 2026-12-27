@@ -2,7 +2,7 @@
 
 namespace nsql\security;
 
-use nsql\database\security\SensitiveDataFilter;
+use nsql\database\sql\SensitiveDataFilter;
 use nsql\database\Config;
 use nsql\database\traits\LogPathTrait;
 

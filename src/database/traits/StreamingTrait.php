@@ -159,7 +159,7 @@ trait StreamingTrait
      */
     private function top_level_sql(string $query): string
     {
-        return \nsql\database\security\SqlText::top_level($query, $this->get_driver_name() === 'mysql');
+        return \nsql\database\sql\SqlText::top_level($query, $this->get_driver_name() === 'mysql');
     }
 
     /**

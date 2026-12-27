@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use nsql\database\security\QueryAnalyzer;
+use nsql\database\sql\QueryAnalyzer;
 use PHPUnit\Framework\TestCase;
 
 class QueryAnalyzerTest extends TestCase

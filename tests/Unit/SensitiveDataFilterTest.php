@@ -5,7 +5,7 @@ namespace Tests\Unit;
 use nsql\database\Config;
 use nsql\database\ConnectionPool;
 use nsql\security\SecurityManager;
-use nsql\database\security\SensitiveDataFilter;
+use nsql\database\sql\SensitiveDataFilter;
 use PHPUnit\Framework\TestCase;
 
 class SensitiveDataFilterTest extends TestCase
