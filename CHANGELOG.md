@@ -9,7 +9,8 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 ## [3.4.1] - 2026-12-27
 
 ### Fixed
-- `SensitiveDataFilter::mask_error_message()`: istek verisini yankılayan uzun bir sürücü mesajı PCRE sınırına takılıp log kaydındaki mesajı tümüyle boşaltabiliyordu. Maskeleme artık geri izlemesiz; maskelenemeyen mesaj boş yerine uyarı metniyle yazılır. Kuyruğu tanınmayan `Key (…)=(…)` satırında (ör. çevrilmiş sunucu mesajı) değerden sonrası tümüyle gizlenir.
+- `SensitiveDataFilter::mask_error_message()`: istek verisini yankılayan uzun bir sürücü mesajı PCRE sınırına takılıp log kaydındaki mesajı tümüyle boşaltabiliyordu. Maskeleme artık geri izlemesiz; maskelenemeyen mesaj boş yerine uyarı metniyle yazılır. Kuyruğu tanınmayan `Key (…)=(…)` satırında (ör. çevrilmiş sunucu mesajı) değerden sonrası tümüyle gizlenir. Kapanışı bulunamayan tırnaklı değer de sonuna kadar gizlenir; `mask_sql_literals()` uzun literal'de boş sonuç döndürmez.
+- Uzun string literal'i içeren sorgularda SQL ön işlemi artık boş metin üretmez: sorgu analizörü sorguyu görür, `mask_params()` hassas parametreleri gizler, isimli binding'li `where_raw()` çalışır.
 
 ## [3.4.0] - 2026-12-27
 

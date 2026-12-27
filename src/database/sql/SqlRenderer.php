@@ -87,9 +87,9 @@ final class SqlRenderer
         $names = array_map(static fn ($name) => preg_quote((string) $name, '/'), array_keys($bindings));
         usort($names, static fn (string $a, string $b) => strlen($b) <=> strlen($a));
         $used = [];
-        $sql = (string) preg_replace_callback(
+        $rendered = preg_replace_callback(
             // İlk seçenek string literal'i olduğu gibi geçirir: içindeki `:ad` binding değildir
-            '/\'(?:[^\'\\\\]|\\\\.|\'\')*\'|(?<!:):(' . implode('|', $names) . ')\b/s',
+            '/\'(?:[^\'\\\\]++|\\\\.|\'\')*+\'|(?<!:):(' . implode('|', $names) . ')\b/s',
             function (array $m) use ($bindings, &$used): string {
                 if (! isset($m[1])) {
                     return $m[0];
@@ -101,13 +101,16 @@ final class SqlRenderer
             },
             $sql
         );
+        if ($rendered === null) {
+            throw new \RuntimeException('Raw SQL işlenemedi: ' . preg_last_error_msg());
+        }
 
         $unused = array_diff(array_map('strval', array_keys($bindings)), array_keys($used));
         if ($unused !== []) {
             throw new \InvalidArgumentException('Raw SQL içinde kullanılmayan binding: :' . implode(', :', $unused));
         }
 
-        return $sql;
+        return $rendered;
     }
 
     public function bind(mixed $value, int $type): string

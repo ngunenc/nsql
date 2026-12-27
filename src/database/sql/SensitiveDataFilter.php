@@ -15,6 +15,12 @@ use nsql\database\Config;
  */
 class SensitiveDataFilter
 {
+    /**
+     * Tek tırnaklı değer. Possessive niceleyiciler: metin istek verisi taşıyabilir, geri izleme PCRE
+     * sınırına takılıp sonucu boşaltamamalı. Kapanışı bulunamazsa sonrası tümüyle eşleşir.
+     */
+    private const QUOTED_VALUE = "'(?:[^'\\\\]++|\\\\.|'')*+(?:'|\\\\?\\z)";
+
     public const MASK = '********';
 
     /** Placeholder'dan hemen önceki `kolon <op>` (IN listesindeki önceki placeholder'lar dahil) */
@@ -90,7 +96,7 @@ class SensitiveDataFilter
      */
     public static function mask_sql_literals(string $text): string
     {
-        return (string) preg_replace("/'(?:[^'\\\\]|\\\\.|'')*'/s", "'***'", $text);
+        return preg_replace('/' . self::QUOTED_VALUE . '/s', "'***'", $text) ?? '***';
     }
 
     /**
@@ -102,14 +108,10 @@ class SensitiveDataFilter
      */
     public static function mask_error_message(string $message): string
     {
-        // Possessive niceleyiciler: hata mesajı istek verisini yankılayabilir; geri izleme PCRE
-        // sınırına takılıp log kaydını boşaltamamalı
-        $quoted = "'(?:[^'\\\\]++|\\\\.|'')*+'";
-
         $masked = preg_replace(
             [
-                '/\b(entry|value:?)(\s+)' . $quoted . '/i',
-                '/(\bfor type [\w ]{1,64}+:\s*+)"(?:[^"\\\\]++|\\\\.)*+"/i',
+                '/\b(entry|value:?)(\s+)' . self::QUOTED_VALUE . '/is',
+                '/(\bfor type [\w ]{1,64}+:\s*+)"(?:[^"\\\\]++|\\\\.)*+(?:"|\\\\?\z)/is',
             ],
             ["$1$2'***'", '$1"***"'],
             $message
@@ -133,16 +135,18 @@ class SensitiveDataFilter
 
         $start = $open + 3;
         $head = substr($message, 0, $start);
-        $tail = '/\)\s++(?:already exists|is not present|is still referenced)/i';
-        if (preg_match_all($tail, $message, $tails, PREG_OFFSET_CAPTURE, $start) > 0) {
-            $last = $tails[0][count($tails[0]) - 1];
-
-            return $head . '***' . substr($message, $last[1]);
+        // Kuyruktan önce bakılır: çakışan yeni değer sahte bir kuyruk taşıyabilir
+        if (stripos($message, 'conflicts with existing key', $start) !== false) {
+            return $head . '***) conflicts with existing key.';
         }
 
-        return stripos($message, 'conflicts with existing key', $start) === false
-            ? $head . '***'
-            : $head . '***) conflicts with existing key.';
+        // Mesajın kalanı kopyalanmaz: yalnızca bilinen kuyruk ifadesi (ve tablo adı) yazılır
+        $tail = '/\)\s++(?:already exists|is (?:not present in|still referenced from) table "[^"]*+")\.?/i';
+        if (preg_match_all($tail, $message, $tails, PREG_PATTERN_ORDER, $start) > 0) {
+            return $head . '***' . $tails[0][count($tails[0]) - 1];
+        }
+
+        return $head . '***';
     }
 
     /**
@@ -256,11 +260,11 @@ class SensitiveDataFilter
      */
     private static function placeholder_columns(string $sql): array
     {
-        $masked_sql = (string) preg_replace_callback(
-            '/\'(?:[^\'\\\\]|\\\\.|\'\')*\'|"(?:[^"\\\\]|\\\\.)*"|--[^\n]*|\/\*.*?\*\//s',
+        $masked_sql = preg_replace_callback(
+            '/\'(?:[^\'\\\\]++|\\\\.|\'\')*+\'|"(?:[^"\\\\]++|\\\\.)*+"|--[^\n]*|\/\*.*?\*\//s',
             static fn (array $m) => $m[0][0] === '"' ? $m[0] : str_repeat(' ', strlen($m[0])),
             $sql
-        );
+        ) ?? $sql;
 
         $insert_columns = [];
         $values_start = null;

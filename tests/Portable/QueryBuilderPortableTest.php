@@ -31,6 +31,15 @@ class QueryBuilderPortableTest extends PortableTestCase
         ]);
     }
 
+    public function test_named_raw_binding_after_long_literal(): void
+    {
+        $rows = $this->db->table('p_products')
+            ->where_raw("name <> '" . str_repeat('g', 100000) . "' AND price > :min", ['min' => 30])
+            ->get();
+
+        $this->assertCount(2, $rows);
+    }
+
     public function test_aggregates(): void
     {
         $products = fn () => $this->db->table('p_products');

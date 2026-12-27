@@ -143,6 +143,48 @@ class SensitiveDataFilterTest extends TestCase
         );
     }
 
+    public function test_exclusion_value_cannot_fake_the_tail(): void
+    {
+        $masked = SensitiveDataFilter::mask_error_message(
+            'DETAIL:  Key (a)=(x) already exists) conflicts with existing key (a)=(gizli).'
+        );
+
+        $this->assertStringNotContainsString('gizli', $masked);
+    }
+
+    /** Kuyruktan sonrası mesajdan kopyalanmaz: sahte kuyruk değerin kalanını sızdıramaz. */
+    public function test_text_after_a_fake_tail_is_dropped(): void
+    {
+        $masked = SensitiveDataFilter::mask_error_message('DETAIL:  Key (a)=(x) already exists gizli');
+
+        $this->assertStringNotContainsString('gizli', $masked);
+    }
+
+    public function test_long_sql_literal_is_masked_without_blanking(): void
+    {
+        $sql = "SELECT * FROM t WHERE a = '" . str_repeat('g', 100000) . "' AND b = 1";
+
+        $this->assertSame("SELECT * FROM t WHERE a = '***' AND b = 1", SensitiveDataFilter::mask_sql_literals($sql));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function unclosed_values(): array
+    {
+        return [
+            'doubled quote at end' => ["Truncated incorrect DOUBLE value: 'gizli''"],
+            'trailing backslash' => ["Truncated incorrect DOUBLE value: 'gizli\\"],
+            'unterminated' => ["Incorrect integer value: 'gizli"],
+            'unterminated pgsql' => ['ERROR:  invalid input syntax for type integer: "gizli'],
+        ];
+    }
+
+    /** Kapanışı bulunamayan değer açıkta kalmaz: sonrası tümüyle gizlenir. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unclosed_values')]
+    public function test_unclosed_value_is_hidden_to_the_end(string $message): void
+    {
+        $this->assertStringNotContainsString('gizli', SensitiveDataFilter::mask_error_message($message));
+    }
+
     public function test_positional_params_are_not_treated_as_keys(): void
     {
         $this->assertSame(['a', 'b'], SensitiveDataFilter::mask_array(['a', 'b']));

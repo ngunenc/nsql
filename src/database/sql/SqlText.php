@@ -21,15 +21,15 @@ final class SqlText
     {
         $comment = '--[^\n]*|\/\*.*?\*\/' . ($hash_comments ? '|#[^\n]*' : '');
 
-        return (string) preg_replace_callback(
-            '/\'(?:[^\'\\\\]|\\\\.|\'\')*\'|"(?:[^"\\\\]|\\\\.)*"|`[^`]*`|' . $comment . '/s',
+        return preg_replace_callback(
+            '/\'(?:[^\'\\\\]++|\\\\.|\'\')*+\'|"(?:[^"\\\\]++|\\\\.)*+"|`[^`]*`|' . $comment . '/s',
             static fn (array $m): string => match ($m[0][0]) {
                 "'" => "''",
                 '"', '`' => $m[0],
                 default => ' ',
             },
             $sql
-        );
+        ) ?? $sql;
     }
 
     /**
@@ -37,7 +37,7 @@ final class SqlText
      */
     public static function strip_literals(string $sql): string
     {
-        return (string) preg_replace('/\'(?:[^\'\\\\]|\\\\.|\'\')*\'/s', "''", $sql);
+        return preg_replace('/\'(?:[^\'\\\\]++|\\\\.|\'\')*+\'/s', "''", $sql) ?? $sql;
     }
 
     /**
