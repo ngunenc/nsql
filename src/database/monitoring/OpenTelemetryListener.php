@@ -84,7 +84,11 @@ final class OpenTelemetryListener
         return (string) preg_replace('/`([A-Za-z_]\w*+)`/', '"$1"', $masked);
     }
 
-    /** Düşük çeşitlilikli span adı: işlem ve (bulunabiliyorsa) ilk tablo */
+    /**
+     * Düşük çeşitlilikli span adı: işlem ve (bulunabiliyorsa) ilk tablo
+     *
+     * @return non-empty-string|null
+     */
     private static function summary(string $masked_sql): ?string
     {
         if (preg_match('/^\s*(SELECT|INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP)\b/i', $masked_sql, $verb) !== 1) {
