@@ -82,6 +82,10 @@ insert(string $sql, array $params = []): int|false
 // Örnek: $id = $db->insert("INSERT INTO users (name, email) VALUES (?, ?)", ['John', 'john@example.com']);
 
 // Toplu veri ekleme
+insert_get_id(string $sql, array $params = [], ?string $sequence = null): int|string   // v3.5+
+// insert() gibi; false döndürmez, hata THROW_ON_ERROR'dan bağımsız QueryException olur.
+// Otomatik artan id yoksa satır yazılır ve 0 döner.
+
 batch_insert(string $table, array $data, bool $use_transaction = true): int
 // Örnek: $count = $db->batch_insert('users', [['name' => 'John'], ['name' => 'Jane']]);
 

@@ -49,6 +49,23 @@ trait WriteOperationsTrait
     }
 
     /**
+     * insert() gibidir ama `false` döndürmez: hata, THROW_ON_ERROR ayarından bağımsız olarak QueryException olur.
+     * Üretilen id yoksa (otomatik artan kolonu olmayan tablo) satır yazılmıştır ve 0 döner.
+     *
+     * @param array<int|string, mixed> $params
+     * @param string|null $sequence bkz. insert()
+     */
+    public function insert_get_id(string $sql, array $params = [], ?string $sequence = null): int|string
+    {
+        $id = $this->insert($sql, $params, $sequence);
+        if ($id === false) {
+            throw $this->make_query_exception($sql, $params);
+        }
+
+        return $id;
+    }
+
+    /**
      * `INSERT ... RETURNING` sorgusunu çalıştırır ve dönen satırdaki `$column` değerini id
      * olarak döndürür. Kolon dönmezse sürücünün son id yöntemine düşer. Hata → QueryException.
      *

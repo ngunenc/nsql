@@ -54,6 +54,17 @@ class QueryBuilderPortableTest extends PortableTestCase
         $this->assertSame(1, $insert('Z9'));
     }
 
+    public function test_insert_get_id_returns_id_and_throws_even_when_errors_return_false(): void
+    {
+        $sql = 'INSERT INTO p_orders (product_id, qty) VALUES (?, ?)';
+        $this->db->set_throw_on_error(false);
+
+        $this->assertSame(4, $this->db->insert_get_id($sql, [2, 7]));
+        $this->assertFalse($this->db->insert($sql, [null, 1]));
+        $this->expectException(\nsql\database\exceptions\QueryException::class);
+        $this->db->insert_get_id($sql, [null, 1]);
+    }
+
     public function test_aggregates(): void
     {
         $products = fn () => $this->db->table('p_products');
