@@ -160,6 +160,54 @@ class SensitiveDataFilterTest extends TestCase
         $this->assertStringNotContainsString('gizli', $masked);
     }
 
+    /** @return array<string, array{string}> */
+    public static function apostrophe_values(): array
+    {
+        return [
+            'duplicate entry' => ["Duplicate entry 'O'gizli' for key 'users.name'"],
+            'truncated' => ["Truncated incorrect DOUBLE value: 'O'gizli'"],
+            'incorrect integer' => ["Incorrect integer value: 'O'gizli' for column 'age' at row 1"],
+        ];
+    }
+
+    /** MySQL değerdeki kesme işaretini kaçırmaz */
+    #[\PHPUnit\Framework\Attributes\DataProvider('apostrophe_values')]
+    public function test_value_with_apostrophe_is_fully_masked(string $message): void
+    {
+        $this->assertStringNotContainsString('gizli', SensitiveDataFilter::mask_error_message($message));
+    }
+
+    public function test_value_cannot_fake_the_table_name(): void
+    {
+        $masked = SensitiveDataFilter::mask_error_message(
+            'DETAIL:  Key (a, b)=(x) is not present in table "gizli", y) is not present in table "users".'
+        );
+
+        $this->assertSame('DETAIL:  Key (a, b)=(***) is not present in table "users".', $masked);
+        $this->assertStringNotContainsString(
+            'gizli',
+            SensitiveDataFilter::mask_error_message('DETAIL:  Key (a)=(x) is not present in table "gizli", y')
+        );
+    }
+
+    public function test_type_value_with_double_quote_is_fully_masked(): void
+    {
+        $this->assertStringNotContainsString(
+            'gizli',
+            SensitiveDataFilter::mask_error_message('invalid input syntax for type integer: "O"gizli"')
+        );
+    }
+
+    public function test_foreign_key_tail_keeps_the_table_name(): void
+    {
+        foreach (['is not present in table "users".', 'is still referenced from table "orders".'] as $tail) {
+            $this->assertSame(
+                'DETAIL:  Key (id)=(***) ' . $tail,
+                SensitiveDataFilter::mask_error_message('DETAIL:  Key (id)=(5) ' . $tail)
+            );
+        }
+    }
+
     public function test_long_sql_literal_is_masked_without_blanking(): void
     {
         $sql = "SELECT * FROM t WHERE a = '" . str_repeat('g', 100000) . "' AND b = 1";

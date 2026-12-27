@@ -108,12 +108,16 @@ class SensitiveDataFilter
      */
     public static function mask_error_message(string $message): string
     {
+        // MySQL değerdeki kesme işaretini kaçırmaz: ilk tırnakta durulmaz. Bilinen kuyruk varsa değer
+        // `for key` / `for column` önüne, yoksa son tırnağa (o da yoksa mesaj sonuna) kadar alınır.
+        // (*COMMIT): eşleşme her konumdan yeniden denenmez
         $masked = preg_replace(
             [
-                '/\b(entry|value:?)(\s+)' . self::QUOTED_VALUE . '/is',
-                '/(\bfor type [\w ]{1,64}+:\s*+)"(?:[^"\\\\]++|\\\\.)*+(?:"|\\\\?\z)/is',
+                '/\b(entry|value:?)(\s+)\'(*COMMIT).*\'(?= for (?:key|column)\b)/is',
+                '/\b(entry|value:?)(\s+)(?!\'\*\*\*\' for (?:key|column)\b)\'(?:.*\'|.*)/is',
+                '/(\bfor type [\w ]{1,64}+:\s*+)"(?:.*"|.*)/is',
             ],
-            ["$1$2'***'", '$1"***"'],
+            ["$1$2'***'", "$1$2'***'", '$1"***"'],
             $message
         );
 
@@ -141,7 +145,8 @@ class SensitiveDataFilter
         }
 
         // Mesajın kalanı kopyalanmaz: yalnızca bilinen kuyruk ifadesi (ve tablo adı) yazılır
-        $tail = '/\)\s++(?:already exists|is (?:not present in|still referenced from) table "[^"]*+")\.?/i';
+        // Satır sonuna bağlı ve tablo adı tanımlayıcı biçiminde: değer içindeki sahte kuyruk geçmez
+        $tail = '/\)\s++(?:already exists|is (?:not present in|still referenced from) table "[A-Za-z_][\w$]{0,62}+")\.?(?=\s*?$)/im';
         if (preg_match_all($tail, $message, $tails, PREG_PATTERN_ORDER, $start) > 0) {
             return $head . '***' . $tails[0][count($tails[0]) - 1];
         }
@@ -166,19 +171,13 @@ class SensitiveDataFilter
      */
     public static function mask_error_for_audit(string $message): string
     {
-        // MySQL değerdeki kesme işaretini kaçırmaz: değer `for key` / `for column` önüne kadar alınır
-        $quoted_values = (string) preg_replace(
-            '/\b(entry|value:?)(\s+)\'.*\'(?= for (?:key|column)\b)/is',
-            "$1$2'***'",
-            $message
-        );
-        $message = (string) preg_replace(
+        $message = preg_replace(
             ['/(Failing row contains )\(.*\)/s', '/(\bLINE \d+:)[^\n]*/', "/(\\bnear )'.*'( at line \\d+)/s"],
             ['$1(***)', '$1 ***', "$1'***'$2"],
-            self::mask_error_message($quoted_values)
+            self::mask_error_message($message)
         );
 
-        return self::mask_for_audit($message, false);
+        return self::mask_for_audit($message ?? '*** (hata mesajı maskelenemedi)', false);
     }
 
     private static function mask_for_audit(string $text, bool $is_statement): string
