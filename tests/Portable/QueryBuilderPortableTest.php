@@ -622,4 +622,107 @@ class QueryBuilderPortableTest extends PortableTestCase
         $this->assertSame('Kalem v2', $this->db->table('p_products')->where('sku', '=', 'A1')->value('name'));
         $this->assertSame(5, (int) $this->db->table('p_products')->where('sku', '=', 'E1')->value('price'));
     }
+
+    /** @return list<string> Tüm sayfalar imleçle yürünür */
+    private function walk_cursor(callable $query, int $per_page, string ...$args): array
+    {
+        $names = [];
+        $cursor = null;
+        for ($i = 0; $i < 10; $i++) {
+            $page = $query()->cursor_paginate($per_page, $cursor, ...$args);
+            array_push($names, ...array_map(fn (object $row) => $row->name, $page['data']));
+            $this->assertSame($page['has_more'], $page['next_cursor'] !== null);
+            if (! $page['has_more']) {
+                return $names;
+            }
+            $cursor = $page['next_cursor'];
+        }
+        $this->fail('İmleç ilerlemiyor');
+    }
+
+    public function test_cursor_paginate_walks_forward_in_both_directions(): void
+    {
+        $query = fn () => $this->db->table('p_products');
+
+        $first = $query()->cursor_paginate(3);
+        $this->assertSame(3, $first['per_page']);
+        $this->assertCount(3, $first['data']);
+        $this->assertTrue($first['has_more']);
+        $this->assertSame(['Kalem', 'Defter', 'Kupa', 'Lamba'], $this->walk_cursor($query, 3));
+        $this->assertSame(['Lamba', 'Kupa', 'Defter', 'Kalem'], $this->walk_cursor($query, 1, 'id', 'DESC'));
+        $this->assertFalse($query()->cursor_paginate(4)['has_more']);
+    }
+
+    public function test_cursor_paginate_uses_tiebreaker_for_duplicate_values(): void
+    {
+        $this->db->table('p_products')->where('sku', '=', 'B1')->update(['price' => 25]);
+        $query = fn () => $this->db->table('p_products');
+
+        $this->assertSame(['Kalem', 'Defter', 'Kupa', 'Lamba'], $this->walk_cursor($query, 1, 'price', 'ASC', 'id'));
+        $this->assertSame(['Lamba', 'Kupa', 'Defter', 'Kalem'], $this->walk_cursor($query, 1, 'price', 'DESC', 'id'));
+    }
+
+    public function test_cursor_paginate_keeps_user_conditions(): void
+    {
+        $query = fn () => $this->db->table('p_products')->where('price', '<', 20)->or_where('price', '>', 30);
+
+        $this->assertSame(['Kalem', 'Kupa', 'Lamba'], $this->walk_cursor($query, 1));
+    }
+
+    public function test_cursor_paginate_caps_per_page(): void
+    {
+        Config::set('paginate_max_per_page', 2);
+
+        $page = $this->db->table('p_products')->cursor_paginate(100);
+        $this->assertSame(2, $page['per_page']);
+        $this->assertCount(2, $page['data']);
+    }
+
+    public function test_cursor_paginate_rejects_tampered_cursor(): void
+    {
+        $encode = fn (string $json) => rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+        $bad = ['%%%', $encode('not json'), $encode('"1"'), $encode('[]'), $encode('[1,2]'), $encode('[[1]]'),
+            $encode('[null]'), $encode('[true]'), $encode('{"id":1}'), str_repeat('A', 5000), ''];
+
+        foreach ($bad as $cursor) {
+            try {
+                $this->db->table('p_products')->cursor_paginate(2, $cursor);
+                $this->fail('Geçersiz imleç kabul edildi: ' . substr($cursor, 0, 30));
+            } catch (\InvalidArgumentException $e) {
+                $this->assertStringContainsString('imleç', $e->getMessage());
+            }
+        }
+    }
+
+    public function test_cursor_paginate_rejects_conflicting_clauses_and_bad_arguments(): void
+    {
+        $table = fn () => $this->db->table('p_products');
+        $calls = [
+            [\LogicException::class, fn () => $table()->order_by('id')->cursor_paginate()],
+            [\LogicException::class, fn () => $table()->limit(1)->cursor_paginate()],
+            [\LogicException::class, fn () => $table()->offset(1)->cursor_paginate()],
+            [\LogicException::class, fn () => $table()->union($table())->cursor_paginate()],
+            [\InvalidArgumentException::class, fn () => $table()->cursor_paginate(0)],
+            [\InvalidArgumentException::class, fn () => $table()->cursor_paginate(2, null, 'id', 'SIDEWAYS')],
+            [\InvalidArgumentException::class, fn () => $table()->select('name')->cursor_paginate(2)],
+            // NULL sıralama değeri: imleç ilerleyemez ya da satır atlanır
+            [\InvalidArgumentException::class, fn () => $table()->cursor_paginate(1, null, 'category', 'DESC', 'id')],
+        ];
+        $this->db->table('p_products')->where('sku', '!=', 'C1')->update(['category' => 'aaa']);
+
+        foreach ($calls as $i => [$exception, $call]) {
+            try {
+                $page = $call();
+                // NULL'ların sonda sıralandığı sürücüde (DESC) hata, NULL satırına gelindiğinde oluşur
+                while ($page['has_more']) {
+                    $page = $table()->cursor_paginate(1, $page['next_cursor'], 'category', 'DESC', 'id');
+                }
+                if ($i < 7) {
+                    $this->fail("Çağrı {$i} hata vermedi");
+                }
+            } catch (\Throwable $e) {
+                $this->assertInstanceOf($exception, $e, "Çağrı {$i}: " . $e->getMessage());
+            }
+        }
+    }
 }

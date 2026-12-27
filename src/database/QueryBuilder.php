@@ -25,6 +25,8 @@ class QueryBuilder
 {
     use traits\ParamTypeTrait;
 
+    private const MAX_CURSOR_LENGTH = 4096;
+
     private Nsql $db;
     private IdentifierCompiler $identifiers;
 
@@ -989,10 +991,7 @@ class QueryBuilder
         if ($per_page < 1 || $page < 1) {
             throw new \InvalidArgumentException('per_page ve page en az 1 olmalıdır.');
         }
-        $max_per_page = (int) \nsql\database\Config::get('paginate_max_per_page', \nsql\database\Config::paginate_max_per_page);
-        if ($max_per_page > 0) {
-            $per_page = min($per_page, $max_per_page);
-        }
+        $per_page = self::cap_per_page($per_page);
 
         $total = $this->count();
         $last_page = max(1, (int) ceil($total / $per_page));
@@ -1011,6 +1010,121 @@ class QueryBuilder
     }
 
     /**
+     * İmleçli (keyset) sayfa: OFFSET ve COUNT kullanmaz, yalnızca ileri yönde ilerler.
+     *
+     * $column ve $tiebreaker NULL içermeyen, select() listesinde bulunan kolonlar olmalıdır. $column
+     * benzersiz değilse benzersiz bir $tiebreaker verin; yoksa eşit değerli satırlar atlanır.
+     * İmleç kullanıcı girdisi sayılır: yalnızca değer taşır, kolon adları her zaman çağrıdan gelir.
+     *
+     * @param string|null $cursor Önceki sayfanın next_cursor değeri (ilk sayfa: null)
+     * @return array{data: list<object>, per_page: int, next_cursor: string|null, has_more: bool}
+     * @throws \InvalidArgumentException Geçersiz imleç, yön, boyut veya sıralama kolonu
+     * @throws \LogicException Sorguda order_by, limit, offset veya union varsa
+     */
+    public function cursor_paginate(
+        int $per_page = 15,
+        ?string $cursor = null,
+        string $column = 'id',
+        string $direction = 'ASC',
+        ?string $tiebreaker = null
+    ): array {
+        if ($per_page < 1) {
+            throw new \InvalidArgumentException('per_page en az 1 olmalıdır.');
+        }
+        $this->assert_keyset_compatible('cursor_paginate');
+        $per_page = self::cap_per_page($per_page);
+        $direction = $this->normalize_direction($direction);
+        $columns = $tiebreaker === null ? [$column] : [$column, $tiebreaker];
+        $properties = array_map($this->result_property(...), $columns);
+
+        $query = clone $this;
+        if ($cursor !== null) {
+            $values = self::decode_cursor($cursor, count($columns));
+            $operator = $direction === 'ASC' ? '>' : '<';
+            // İmleçteki boş string geçerli bir sıralama değeridir
+            $query->allow_empty_string = true;
+            $query->constrain(function (self $q) use ($columns, $values, $operator): void {
+                $q->where($columns[0], $operator, $values[0]);
+                if (isset($columns[1])) {
+                    $q->or_where(fn (self $tie) => $tie
+                        ->where($columns[0], '=', $values[0])
+                        ->where($columns[1], $operator, $values[1]));
+                }
+            });
+        }
+        foreach ($columns as $sort) {
+            $query->order_by($sort, $direction);
+        }
+
+        // Bir fazla satır: devamı olup olmadığını COUNT'suz söyler
+        $rows = array_values($query->limit($per_page + 1)->get());
+        $has_more = count($rows) > $per_page;
+        foreach ($rows as $row) {
+            foreach ($properties as $property) {
+                if (! property_exists($row, $property)) {
+                    throw new \InvalidArgumentException("cursor_paginate(): sonuçta '{$property}' kolonu yok; select() listesine ekleyin.");
+                }
+                if ($has_more && $row->{$property} === null) {
+                    throw new \InvalidArgumentException("cursor_paginate(): '{$property}' kolonu NULL değer içeriyor; NULL olmayan bir kolon kullanın.");
+                }
+            }
+        }
+
+        $data = array_slice($rows, 0, $per_page);
+        $next = null;
+        if ($has_more) {
+            $tail = $data[$per_page - 1];
+            $next = self::encode_cursor(array_map(fn (string $property) => $tail->{$property}, $properties));
+        }
+
+        return ['data' => $data, 'per_page' => $per_page, 'next_cursor' => $next, 'has_more' => $has_more];
+    }
+
+    private static function cap_per_page(int $per_page): int
+    {
+        $max = (int) \nsql\database\Config::get('paginate_max_per_page', \nsql\database\Config::paginate_max_per_page);
+
+        return $max > 0 ? min($per_page, $max) : $per_page;
+    }
+
+    /** @param list<mixed> $values */
+    private static function encode_cursor(array $values): string
+    {
+        foreach ($values as $value) {
+            if (! is_int($value) && ! is_float($value) && ! is_string($value)) {
+                throw new \InvalidArgumentException('cursor_paginate(): sıralama kolonu int, float veya string olmalıdır.');
+            }
+        }
+        try {
+            $json = json_encode($values, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+        } catch (\JsonException $e) {
+            throw new \InvalidArgumentException('cursor_paginate(): sıralama değeri imlece yazılamıyor (UTF-8 değil).', 0, $e);
+        }
+
+        return rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+    }
+
+    /** @return list<int|float|string> */
+    private static function decode_cursor(string $cursor, int $count): array
+    {
+        $values = null;
+        if (strlen($cursor) <= self::MAX_CURSOR_LENGTH) {
+            $json = base64_decode(strtr($cursor, '-_', '+/'), true);
+            $values = $json === false ? null : json_decode($json, true, 2);
+        }
+        if (! is_array($values) || ! array_is_list($values) || count($values) !== $count) {
+            throw new \InvalidArgumentException('Geçersiz imleç.');
+        }
+        foreach ($values as $value) {
+            if (! is_int($value) && ! is_float($value) && ! is_string($value)) {
+                throw new \InvalidArgumentException('Geçersiz imleç.');
+            }
+        }
+
+        return $values;
+    }
+
+    /**
      * Sonuçları $column'a göre artan sırada (keyset) $size'lık parçalar halinde $callback'e verir.
      * Callback false döndürürse durur. OFFSET kullanılmadığından büyük tablolarda da sabit maliyetlidir
      * ve parçalar arasında eklenen/silinen satırlar kaymaya yol açmaz.
@@ -1025,9 +1139,7 @@ class QueryBuilder
         if ($size < 1) {
             throw new \InvalidArgumentException('chunk(): parça boyutu en az 1 olmalıdır.');
         }
-        if ($this->order_by !== [] || $this->limit !== null || $this->offset > 0 || $this->unions !== []) {
-            throw new \LogicException('chunk(): sıralama ve sayfalama kolon üzerinden yapılır; order_by, limit, offset ve union kullanmayın.');
-        }
+        $this->assert_keyset_compatible('chunk');
 
         $property = $alias ?? $this->result_property($column);
         $last = null;
@@ -1062,6 +1174,13 @@ class QueryBuilder
             }
             $last = $tail->{$property};
             $has_cursor = true;
+        }
+    }
+
+    private function assert_keyset_compatible(string $method): void
+    {
+        if ($this->order_by !== [] || $this->limit !== null || $this->offset > 0 || $this->unions !== []) {
+            throw new \LogicException("{$method}(): sıralama ve sayfalama kolon üzerinden yapılır; order_by, limit, offset ve union kullanmayın.");
         }
     }
 
