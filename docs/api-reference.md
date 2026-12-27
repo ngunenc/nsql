@@ -590,6 +590,7 @@ Post::eager_load($posts, 'author');
 ```
 
 ```php
+Model::all(?Nsql $db = null): array            // model örnekleri (v3.0+)
 Model::get(?callable $scope = null, ?Nsql $db = null, array $with = []): array
 Model::first(?callable $scope = null, ?Nsql $db = null, array $with = []): ?static
 Model::eager_load(array $models, string ...$relations): array

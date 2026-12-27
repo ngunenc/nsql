@@ -34,7 +34,7 @@ class OrmSmokeTest extends DatabaseTestCase
         $this->assertSame(['name' => 'filled'], $model->to_array());
     }
 
-    public function test_model_all_returns_array(): void
+    public function test_model_all_returns_models(): void
     {
         $this->db->insert(
             "INSERT INTO test_table (name) VALUES (:name)",
@@ -42,6 +42,7 @@ class OrmSmokeTest extends DatabaseTestCase
         );
 
         $rows = TestTableModel::all($this->db);
-        $this->assertIsArray($rows);
+        $this->assertNotEmpty($rows);
+        $this->assertContainsOnlyInstancesOf(TestTableModel::class, $rows);
     }
 }

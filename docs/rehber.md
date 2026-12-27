@@ -1069,7 +1069,7 @@ echo json_encode($author);                 // cast'li alanlar + yüklenmiş ili�
 - **Strict atama (v2.5.1+):** `ORM_STRICT_ASSIGNMENT=true` iken fillable/guarded dışı `$model->alan = …` ataması sessizce yok sayılmaz, `InvalidArgumentException` verir (yazım hatalarını yakalar). `fill()` ve constructor etkilenmez; fillable/guarded karşılaştırması v2.5.1'den beri harf büyüklüğüne duyarsızdır.
 - Cast tipleri: `int`, `float`/`decimal`, `bool`, `string`, `array`/`json`, `object`, `datetime`, `date`. Ham değer: `get_raw_attribute()`.
 - Eager loading: `get(..., with: ['author'])`, `first(..., with: [...])`, `Model::eager_load($models, 'author')`; ilişki başına tek `WHERE ... IN (...)` sorgusu ([ayrıntı](api-reference.md#eager-loading-v220)).
-- Statik yardımcılar: `get(?scope)`, `first(?scope)`, `find()`, `find_or_fail()` (`ModelNotFoundException`, `DatabaseException` alt sınıfı), `hydrate($rows)`. `all()` geriye uyumluluk için satır nesneleri döndürmeye devam eder.
+- Statik yardımcılar: `get(?scope)`, `first(?scope)`, `find()`, `find_or_fail()` (`ModelNotFoundException`, `DatabaseException` alt sınıfı), `hydrate($rows)`. `all()` da model örnekleri döndürür (3.0+).
 - Tablo adı: `$table` verilmezse `Inflector` ile türetilir: `BlogPost` → `blog_posts`, `Category` → `categories`, `Person` → `people` (2.0 varsayılanı). 1.x davranışı (`strtolower(Sınıf) . 's'`): `ORM_TABLE_NAMING=legacy`.
 
 ---

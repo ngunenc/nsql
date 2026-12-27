@@ -261,12 +261,13 @@ abstract class Model implements \JsonSerializable
     }
 
     /**
-     * Tüm kayıtları getirir (satır nesneleri; model örnekleri için get() kullanın)
+     * Tüm kayıtları model örnekleri olarak getirir
+     *
+     * @return list<static>
      */
     public static function all(?Nsql $db = null): array
     {
-        $instance = new static($db);
-        return $instance->query()->get();
+        return static::get(null, $db);
     }
 
     /**

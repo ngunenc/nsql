@@ -12,6 +12,8 @@ Geriye uyumsuz değişiklikler:
 | `SecurityManager::sanitize_sql_params()` | `validate_sql_params()` |
 | `preload_query()`, `warm_cache_for_table()`, `warm_cache_all_tables()`, `set_cache_warming_strategy()` | `register_warm_query()` + `warm_cache()` |
 
+`Model::all()` artık satır nesneleri (`stdClass`) yerine model örnekleri döndürür (`get()` ile aynı). `$row->kolon` erişimi çalışmaya devam eder, ancak cast ve accessor uygulanır; `json_encode()` `to_array()` çıktısını verir; `(array) $row` veya `get_object_vars($row)` kullanan kod `$model->to_array()` kullanmalıdır.
+
 ## 2.8 → 2.9
 
 Kod değişikliği gerekmez. Davranış değişiklikleri:

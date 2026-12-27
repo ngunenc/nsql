@@ -7,6 +7,7 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 ## [Unreleased]
 
 ### Changed
+- **Geriye uyumsuz:** `Model::all()` satır nesneleri yerine model örnekleri döndürür.
 - Debug çıktısının CSS'i `src/database/templates/debug.css` dosyasına taşındı; parametre tipi belirleme tek trait'te.
 
 ### Removed (geriye uyumsuz)
