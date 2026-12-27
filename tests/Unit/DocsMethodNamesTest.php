@@ -21,6 +21,12 @@ final class DocsMethodNamesTest extends TestCase
         'migration-guide.md: rollbackTransaction()',
     ];
 
+    /** ngunenc/nsql-security paketinin sınıfları; çekirdek testlerinde yüklü değildir */
+    private const SECURITY_PACKAGE_CLASSES = [
+        'AuditLogger', 'Encryption', 'KeyManager', 'RateLimiter', 'RateLimiterInterface',
+        'RedisRateLimiter', 'SecurityManager', 'Session', 'SessionManager',
+    ];
+
     public function test_static_calls_on_library_classes_exist(): void
     {
         $classes = [];
@@ -71,6 +77,9 @@ final class DocsMethodNamesTest extends TestCase
         foreach (self::php_blocks() as [$file, $code]) {
             preg_match_all('/^\s*use\s+(nsql\\\\[\w\\\\]+?)(?:\s+as\s+\w+)?;/m', $code, $matches);
             foreach ($matches[1] as $name) {
+                if (in_array(str_replace('nsql\\security\\', '', $name), self::SECURITY_PACKAGE_CLASSES, true)) {
+                    continue;
+                }
                 $exists = class_exists($name) || interface_exists($name) || trait_exists($name);
                 if (! $exists || (new \ReflectionClass($name))->getName() !== $name) {
                     $wrong["{$file}: {$name}"] = true;

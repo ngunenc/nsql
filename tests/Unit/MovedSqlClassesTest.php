@@ -37,10 +37,30 @@ class MovedSqlClassesTest extends TestCase
     /** `src/security` ayrı pakettir: çekirdek ona bağlanmamalı. */
     public function test_core_does_not_reference_the_security_package(): void
     {
+        $root = dirname(__DIR__, 2);
+        $this->assertDirectoryDoesNotExist($root . '/src/security');
+
         $offenders = [];
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/src/database'));
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/src'));
         foreach ($files as $file) {
             if ($file->isFile() && preg_match('/nsql\\\\security\\\\/', (string) file_get_contents($file->getPathname())) === 1) {
+                $offenders[] = $file->getFilename();
+            }
+        }
+
+        $this->assertSame([], $offenders);
+    }
+
+    /**
+     * Kaynakta ham kontrol baytı (NUL) dosyayı araçlar için "binary" yapar: grep, diff ve
+     * kod incelemesi içeriği göstermez.
+     */
+    public function test_source_files_contain_no_raw_nul_bytes(): void
+    {
+        $offenders = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/src'));
+        foreach ($files as $file) {
+            if ($file->isFile() && str_contains((string) file_get_contents($file->getPathname()), "\0")) {
                 $offenders[] = $file->getFilename();
             }
         }

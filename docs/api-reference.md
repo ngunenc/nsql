@@ -226,6 +226,8 @@ set_throw_on_error(?bool $enabled): static   // null = THROW_ON_ERROR ayarı
 
 #### Session / CSRF / XSS
 
+> **4.0+:** Bu sınıflar ayrı pakettedir: `composer require ngunenc/nsql-security`. Ad alanı `nsql\security` değişmedi.
+
 `Nsql` üzerinde değildir (3.0): `nsql\security\Session` ve `nsql\security\SecurityManager`.
 
 ```php
@@ -359,6 +361,8 @@ $results = $builder
 ```
 
 ## 🔒 Security Sınıfları
+
+> **4.0+:** Bu bölümdeki sınıflar ayrı pakettedir: `composer require ngunenc/nsql-security`. Ad alanı `nsql\security` değişmedi.
 
 ### Security Manager
 

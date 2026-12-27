@@ -5,7 +5,6 @@ namespace Tests\Unit;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use nsql\database\Nsql;
-use nsql\security\SecurityManager;
 
 /**
  * 3.0'da kaldırılan API'ler geri gelmemeli.
@@ -33,9 +32,6 @@ class RemovedApiTest extends TestCase
                 'preload_query', 'warm_cache_for_table', 'warm_cache_all_tables', 'set_cache_warming_strategy',
                 'session', 'session_login', 'secure_session_start', 'end_session', 'escape_html',
                 'csrf_token', 'validate_csrf',
-            ],
-            SecurityManager::class => [
-                'secure_session_start', 'enforce_prepared_statement', 'check_query_security', 'prepare_safe_query', 'sanitize_sql_params',
             ],
         ];
 

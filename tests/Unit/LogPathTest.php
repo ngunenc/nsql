@@ -3,7 +3,6 @@
 namespace Tests\Unit;
 
 use nsql\database\Config;
-use nsql\security\SecurityManager;
 use PHPUnit\Framework\TestCase;
 
 class LogPathTest extends TestCase
@@ -50,20 +49,5 @@ class LogPathTest extends TestCase
             $this->norm($this->root) . '/var/log/app.log',
             $this->norm(Config::resolve_log_path('app.log'))
         );
-    }
-
-    public function test_security_manager_debug_log_does_not_write_to_cwd(): void
-    {
-        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nsql_logpath_' . uniqid('', true);
-        Config::set('log_dir', $dir);
-        $name = 'sm_debug_' . uniqid() . '.txt';
-
-        SecurityManager::log_debug_info('hello', [], $name);
-
-        $this->assertFileExists($dir . DIRECTORY_SEPARATOR . $name);
-        $this->assertFileDoesNotExist(getcwd() . DIRECTORY_SEPARATOR . $name);
-
-        @unlink($dir . DIRECTORY_SEPARATOR . $name);
-        @rmdir($dir);
     }
 }

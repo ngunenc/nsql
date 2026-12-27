@@ -30,6 +30,20 @@ try {
 | `nsql\database\security\{QueryAnalyzer, SensitiveDataFilter, SqlText}` | `nsql\database\sql\…` |
 | `nsql\security\{IpResolver, PhpSecurityAdvisories}` | `nsql\database\support\…` |
 
+### Güvenlik sınıfları ayrı pakette (#110)
+
+`AuditLogger`, `Encryption`, `KeyManager`, `RateLimiter`, `RateLimiterInterface`, `RedisRateLimiter`, `SecurityManager`,
+`Session` ve `SessionManager` artık `ngunenc/nsql` ile gelmez. Kullanıyorsanız:
+
+```bash
+composer require ngunenc/nsql-security
+```
+
+- Ad alanı (`nsql\security`), yapılandırma anahtarları, veritabanı tablosu ve şifreli veri biçimi aynıdır; kod değişikliği gerekmez.
+- Anahtar dosyası yine uygulama kökünde (`storage/keys`) aranır.
+- `vendor/bin/nsql key:generate` paket kurulu değilse hata verir.
+- `ext-openssl` artık `ngunenc/nsql` gereksinimi değildir.
+
 ## 3.0 → 3.5
 
 Geriye uyumsuz değişiklik yoktur: `composer update ngunenc/nsql` yeterlidir. Yeni metot adları alt sınıflarınızdaki

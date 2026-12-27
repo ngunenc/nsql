@@ -359,6 +359,8 @@ $users = searchUsers($db, $filters);
 
 ## 🔒 Güvenlik
 
+> **4.0+:** Bu bölümdeki örneklerin kullandığı sınıflar ayrı pakettedir: `composer require ngunenc/nsql-security`. Ad alanı `nsql\security` değişmedi.
+
 ### XSS Koruması
 
 ```php

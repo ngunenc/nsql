@@ -2,6 +2,8 @@
 
 Bu dizin yerel şifreleme anahtarları içindir. **Anahtar dosyaları asla git'e eklenmez.**
 
+Aşağıdaki `KeyManager` ve `Encryption` sınıfları `ngunenc/nsql-security` paketindedir (4.0+).
+
 ## Anahtar üretme
 
 Öncelik sırası (`key_manager`):

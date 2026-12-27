@@ -4,7 +4,6 @@ namespace Tests\Unit;
 
 use nsql\database\Config;
 use nsql\database\support\IpResolver;
-use nsql\security\SecurityManager;
 use PHPUnit\Framework\TestCase;
 
 class IpResolverTest extends TestCase
@@ -203,18 +202,5 @@ class IpResolverTest extends TestCase
         $this->assertFalse((new IpResolver([], ['HTTPS' => 'off']))->is_https());
         $this->assertTrue((new IpResolver([], ['SERVER_PORT' => '443']))->is_https());
         $this->assertFalse((new IpResolver([], ['SERVER_PORT' => '80']))->is_https());
-    }
-
-    public function test_security_manager_uses_trusted_proxies_config(): void
-    {
-        $_SERVER['REMOTE_ADDR'] = '10.0.0.5';
-        $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.7';
-        unset($_SERVER['HTTP_X_REAL_IP'], $_SERVER['HTTP_CF_CONNECTING_IP']);
-
-        Config::set('TRUSTED_PROXIES', '');
-        $this->assertSame('10.0.0.5', SecurityManager::get_client_ip());
-
-        Config::set('TRUSTED_PROXIES', '127.0.0.1, 10.0.0.0/8');
-        $this->assertSame('198.51.100.7', SecurityManager::get_client_ip());
     }
 }

@@ -95,13 +95,14 @@ final class CliTest extends TestCase
         $this->assertStringNotContainsString('Stack trace', $output);
     }
 
-    public function test_key_generate_prints_a_256_bit_key(): void
+    /** Anahtar üretimi ngunenc/nsql-security paketindedir; çekirdek tek başınayken komut bunu söyler. */
+    public function test_key_generate_asks_for_the_security_package(): void
     {
         [$code, $output] = $this->cli(['key:generate']);
 
-        $this->assertSame(0, $code, $output);
-        $this->assertSame(1, preg_match('/^ENCRYPTION_KEY=(\S+)$/m', $output, $m), $output);
-        $this->assertSame(32, strlen((string) base64_decode($m[1], true)));
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString('composer require ngunenc/nsql-security', $output);
+        $this->assertStringNotContainsString('Stack trace', $output);
     }
 
     public function test_cache_clear_explains_when_there_is_no_shared_store(): void

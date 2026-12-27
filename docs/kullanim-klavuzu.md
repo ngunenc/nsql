@@ -20,7 +20,9 @@
 - OpenSSL PHP Eklentisi (şifreleme için)
 - mbstring PHP Eklentisi
 
-`ext-pdo`, `ext-openssl` ve `ext-mbstring` `composer.json` içinde zorunlu bağımlılıktır; eksikse Composer kurulumu durdurur.
+`ext-pdo` ve `ext-mbstring` `composer.json` içinde zorunlu bağımlılıktır; eksikse Composer kurulumu durdurur.
+
+4.0'dan beri `ext-openssl` yalnızca `ngunenc/nsql-security` paketinin gereksinimidir; şifreleme, oturum/CSRF, rate limit ve audit sınıfları da o pakettedir (`composer require ngunenc/nsql-security`).
 - MySQL 5.7.8+ veya MariaDB 10.2+
 
 ### Composer ile Kurulum

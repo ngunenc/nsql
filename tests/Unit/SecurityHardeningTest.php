@@ -6,7 +6,6 @@ use nsql\database\Config;
 use nsql\database\exceptions\ConnectionException;
 use nsql\database\exceptions\ErrorCodes;
 use nsql\database\Nsql;
-use nsql\security\SecurityManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ArrayLogger;

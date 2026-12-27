@@ -131,6 +131,10 @@ class nsql_cli
 
     private function key_generate(): void
     {
+        if (! class_exists(KeyManager::class)) {
+            $this->error("key:generate için güvenlik paketi gerekli: composer require ngunenc/nsql-security");
+        }
+
         echo 'ENCRYPTION_KEY=' . KeyManager::generate_key() . "\n";
         fwrite(STDERR, "Anahtar hiçbir dosyaya yazılmadı; ortam değişkeninize veya .env dosyanıza ekleyin.\n");
     }

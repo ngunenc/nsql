@@ -39,7 +39,7 @@
 - **PHP**: 8.2 veya üstü (v2.6.0+; güvenlik için aşağıdaki asgari yama sürümleri)
 - **PDO**: PHP PDO eklentisi
 - **MySQL**: 5.7.8+ veya MariaDB 10.2+
-- **OpenSSL**: Şifreleme özellikleri için
+- **OpenSSL**: yalnızca şifreleme kullanan `ngunenc/nsql-security` paketi için
 - **JSON**: Yapılandırma dosyaları için
 
 > ⚠️ **PHP güvenlik güncellemesi (Ekim 2026):** PHP2Shell (CVE-2026-109618, CVE-2026-109619) PHP yorumlayıcısında kimlik doğrulamasız uzaktan kod çalıştırmaya izin verir ve kütüphane kodu bunu kapatamaz. En az **8.2.35, 8.3.36, 8.4.27 veya 8.5.12** kullanın ve güncellemeden sonra PHP-FPM / Apache süreçlerini **yeniden başlatın**. Yükleme ilerlemesi kullanılmıyorsa `session.upload_progress.enabled=0` önerilir (CVE-2026-115560 için de geçici önlem).
@@ -208,7 +208,7 @@ vendor/bin/nsql help
 
 ## 🛡️ Güvenlik
 
-SQL injection koruması parametre bağlama ve tanımlayıcı doğrulamasıdır: kullanıcı girdisini SQL metnine eklemeyin, parametre olarak verin. CSRF, oturum, rate limit ve şifreleme yardımcıları opsiyonel `nsql\security` katmanındadır. Ayrıntılar: [docs/rehber.md](docs/rehber.md).
+SQL injection koruması parametre bağlama ve tanımlayıcı doğrulamasıdır: kullanıcı girdisini SQL metnine eklemeyin, parametre olarak verin. CSRF, oturum, rate limit ve şifreleme yardımcıları opsiyonel `nsql\security` ad alanındadır ve ayrı pakettedir: `composer require ngunenc/nsql-security`. Ayrıntılar: [docs/rehber.md](docs/rehber.md).
 
 ## 📚 Dokümantasyon
 
@@ -238,11 +238,10 @@ CI: PHP 8.2–8.5 + MySQL 8, MariaDB, PostgreSQL, SQLite ve Docker build.
 ```
 nsql/
 ├── src/
-│   ├── database/       # Nsql, QueryBuilder, migration, ORM, cache, şema
-│   │   ├── cache/      # Redis / Memcached / bellek adaptörleri
-│   │   ├── security/   # SQL analizi ve log maskeleme (çekirdek)
-│   │   └── traits/
-│   └── security/       # Opsiyonel web güvenliği (nsql\security)
+│   └── database/       # Nsql, QueryBuilder, migration, ORM, cache, şema
+│       ├── cache/      # Redis / Memcached / bellek adaptörleri
+│       ├── sql/        # SQL analizi ve log maskeleme
+│       └── traits/
 ├── bin/nsql            # CLI
 ├── docs/  examples/  tests/  scripts/
 └── .env.example        # Yapılandırma şablonu

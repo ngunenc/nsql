@@ -22,6 +22,16 @@ Packagist kullanılamıyorsa:
 composer require ngunenc/nsql:^3.5.0 --prefer-dist --repository='{"type":"vcs","url":"https://github.com/ngunenc/nsql.git"}'
 ```
 
+### Güvenlik paketi (4.0+)
+
+Şifreleme, anahtar yönetimi (`vendor/bin/nsql key:generate`), oturum/CSRF, rate limit ve audit sınıfları ayrı pakettedir:
+
+```bash
+composer require ngunenc/nsql-security
+```
+
+VCS kurulumunda `repositories` listesine `https://github.com/ngunenc/nsql-security.git` adresini de ekleyin.
+
 ### Composer: `has uncommitted changes` hatası
 
 Source kurulumda şu hata görülebilir:
