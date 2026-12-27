@@ -84,7 +84,7 @@ trait ResultFetchTrait
     }
 
     /**
-     * Önbellek anahtarı öneki. OBJECT öneksiz bırakılır: preload_query() aynı anahtar düzenini kullanır
+     * Önbellek anahtarı öneki. OBJECT öneksiz bırakılır: warm_cache() aynı anahtar düzenini kullanır
      * ve mevcut önbellek girdileri geçersiz olmaz.
      */
     private function output_key_prefix(string|int $output): string

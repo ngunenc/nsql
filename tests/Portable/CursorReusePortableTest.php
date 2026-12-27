@@ -82,21 +82,4 @@ class CursorReusePortableTest extends PortableTestCase
         $this->assertSame(1, $db->warm_cache(true)['loaded']);
         $this->assertSame('z', $db->get_results($sql)[0]->name);
     }
-
-    public function test_preload_then_reuse(): void
-    {
-        $previous = Config::get('query_cache_enabled');
-        Config::set('query_cache_enabled', true);
-        try {
-            $db = $this->connect();
-        } finally {
-            Config::set('query_cache_enabled', $previous);
-        }
-        $sql = 'SELECT name FROM p_cursor ORDER BY id';
-
-        $this->assertTrue($db->preload_query($sql));
-        $db->invalidate_all_cache();
-        $this->assertTrue($db->preload_query($sql));
-        $this->assertCount(3, $db->get_results('SELECT name FROM p_cursor WHERE id > ?', [0]));
-    }
 }

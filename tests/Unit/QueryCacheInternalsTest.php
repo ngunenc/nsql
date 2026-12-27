@@ -33,22 +33,11 @@ class QueryCacheInternalsTest extends TestCase
             $db->query('CREATE TABLE warm_items (id INTEGER)');
             $db->register_warm_query('SELECT * FROM warm_items');
             $db->register_warm_query('SELECT * FROM missing_table');
-            $db->set_cache_warming_strategy('missing_table', ['queries' => [['query' => 'SELECT * FROM missing_table']]]);
-
-            foreach (
-                [
-                'registered' => [$db->warm_cache(), 1],
-                'table' => [$db->warm_cache_for_table('missing_table'), 0],
-                'all tables' => [$db->warm_cache_all_tables(), 0],
-                ] as $label => [$result, $loaded]
-            ) {
-                $this->assertFalse($result['success'], $label);
-                $this->assertSame($loaded, $result['loaded'], $label);
-                $this->assertCount(1, $result['errors'], $label);
-                $this->assertStringContainsString('missing_table', $result['errors'][0]['error'], $label);
-            }
-
-            $this->assertFalse($db->preload_query('SELECT * FROM missing_table'));
+            $result = $db->warm_cache();
+            $this->assertFalse($result['success']);
+            $this->assertSame(1, $result['loaded']);
+            $this->assertCount(1, $result['errors']);
+            $this->assertStringContainsString('missing_table', $result['errors'][0]['error']);
         } finally {
             Config::set('query_cache_enabled', $cache_enabled);
             unset($db);

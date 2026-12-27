@@ -53,7 +53,6 @@ trait CacheTrait
 
     /** @var array<string, int> table_name => ttl_seconds */
     private array $table_ttl_overrides = [];
-    private array $cache_warming_strategies = []; // table_name => strategy_config
 
     /** Transaction içinde cache bypass edilir; host sınıf (TransactionTrait) sağlar */
     abstract public function get_transaction_level(): int;
@@ -755,7 +754,7 @@ trait CacheTrait
     }
 
     /**
-     * Cache warming için sorgu kaydeder. Yükleme Nsql::warm_cache() / preload_query() ile yapılır.
+     * Cache warming için sorgu kaydeder. Yükleme Nsql::warm_cache() ile yapılır.
      *
      * @param string $query SQL sorgusu
      * @param array $params Sorgu parametreleri
@@ -821,120 +820,5 @@ trait CacheTrait
     public function get_table_ttls(): array
     {
         return $this->table_ttl_overrides;
-    }
-
-    /**
-     * Cache warming stratejisi ayarlar
-     *
-     * @param string $table Tablo adı
-     * @param array{
-     *     enabled?: bool,
-     *     queries?: array<int, array{query: string, params?: array, tags?: array, tables?: array}>,
-     *     priority?: int
-     * } $strategy Strateji konfigürasyonu
-     */
-    public function set_cache_warming_strategy(string $table, array $strategy): void
-    {
-        $table = strtolower(trim($table));
-        $this->cache_warming_strategies[$table] = [
-            'enabled' => $strategy['enabled'] ?? true,
-            'queries' => $strategy['queries'] ?? [],
-            'priority' => $strategy['priority'] ?? 0,
-        ];
-    }
-
-    /**
-     * Cache warming stratejisini çalıştırır (belirli bir tablo için)
-     *
-     * @param string $table Tablo adı
-     * @return array{
-     *     success: bool,
-     *     message?: string,
-     *     loaded: int,
-     *     errors: array<int, array{table: string, query: string, error: string}>
-     * }
-     *
-     * @deprecated 2.9.0 `register_warm_query()` + `warm_cache()` kullanın; 3.0'da kaldırılacak.
-     */
-    public function warm_cache_for_table(string $table): array
-    {
-        $table = strtolower(trim($table));
-
-        if (
-            ! isset($this->cache_warming_strategies[$table]) ||
-            ! $this->cache_warming_strategies[$table]['enabled']
-        ) {
-            return [
-                'success' => false,
-                'message' => "Tablo için warming stratejisi bulunamadı veya devre dışı: {$table}",
-                'loaded' => 0,
-                'errors' => [],
-            ];
-        }
-
-        $strategy = $this->cache_warming_strategies[$table];
-        $errors = [];
-        $loaded = 0;
-
-        foreach ($strategy['queries'] as $query_config) {
-            $query = $query_config['query'] ?? '';
-            $params = $query_config['params'] ?? [];
-            $tags = $query_config['tags'] ?? [];
-            $tables = $query_config['tables'] ?? [$table];
-
-            try {
-                if ($this->load_into_query_cache($query, $params, $tags, $tables, false)) {
-                    $loaded++;
-                }
-            } catch (\Throwable $e) {
-                $errors[] = [
-                    'table' => $table,
-                    'query' => $query !== '' ? $query : 'unknown',
-                    'error' => $e->getMessage(),
-                ];
-            }
-        }
-
-        return [
-            'success' => $errors === [],
-            'loaded' => $loaded,
-            'errors' => $errors,
-        ];
-    }
-
-    /**
-     * Tüm tablolar için cache warming stratejilerini öncelik sırasına göre çalıştırır
-     *
-     * @return array{
-     *     success: bool,
-     *     loaded: int,
-     *     errors: array<int, array{table: string, query: string, error: string}>
-     * }
-     *
-     * @deprecated 2.9.0 `register_warm_query()` + `warm_cache()` kullanın; 3.0'da kaldırılacak.
-     */
-    public function warm_cache_all_tables(): array
-    {
-        $strategies = $this->cache_warming_strategies;
-        uasort($strategies, fn ($a, $b) => ($b['priority'] ?? 0) <=> ($a['priority'] ?? 0));
-
-        $total_loaded = 0;
-        $all_errors = [];
-
-        foreach ($strategies as $table => $strategy) {
-            if (! $strategy['enabled']) {
-                continue;
-            }
-
-            $result = $this->warm_cache_for_table($table);
-            $total_loaded += $result['loaded'];
-            $all_errors = array_merge($all_errors, $result['errors']);
-        }
-
-        return [
-            'success' => $all_errors === [],
-            'loaded' => $total_loaded,
-            'errors' => $all_errors,
-        ];
     }
 }

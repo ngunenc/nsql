@@ -138,9 +138,9 @@ use nsql\database\Nsql;
 Config::set('query_cache_enabled', true);
 $db = new Nsql();
 
-// Sık kullanılan sorguları preload et
-$db->preload_query("SELECT * FROM users WHERE active = ?", [1]);
-$db->preload_query("SELECT * FROM categories WHERE parent_id IS NULL");
+// Sık kullanılan sorguları kaydet
+$db->register_warm_query("SELECT * FROM users WHERE active = ?", [1]);
+$db->register_warm_query("SELECT * FROM categories WHERE parent_id IS NULL");
 
 // Cache warm-up (uygulama başlangıcında)
 $db->warm_cache(true);

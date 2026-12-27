@@ -645,33 +645,7 @@ class Nsql
     }
 
     /**
-     * Belirli bir sorguyu cache'e yükler (preload)
-     * nsql sınıfında override edilmiş versiyon
-     *
-     * @param string $query SQL sorgusu
-     * @param array $params Sorgu parametreleri
-     * @param array $tags Cache tags (opsiyonel)
-     * @param array $tables İlgili tablolar (opsiyonel, otomatik çıkarılır)
-     * @param bool $force Cache'de olsa bile sorguyu yeniden çalıştırıp kaydı yeniler (#99)
-     * @return bool Başarılı ise true
-     *
-     * @deprecated 2.9.0 `register_warm_query()` + `warm_cache()` kullanın; 3.0'da kaldırılacak.
-     */
-    public function preload_query(string $query, array $params = [], array $tags = [], array $tables = [], bool $force = false): bool
-    {
-        if (! $this->query_cache_enabled) {
-            return false;
-        }
-
-        try {
-            return $this->load_into_query_cache($query, $params, $tags, $tables, $force);
-        } catch (\Exception $e) {
-            return false;
-        }
-    }
-
-    /**
-     * preload_query()'nin hata nedenini yutmayan hali (warm_cache raporları için).
+     * Sorguyu çalıştırıp sonucunu sorgu cache'ine yazar.
      *
      * @throws \Exception Sorgu çalıştırılamazsa
      */

@@ -45,11 +45,12 @@ class QueryExecutionPortableTest extends PortableTestCase
         $this->assertGreaterThan(0, $db->get_cache_stats()['hits']);
     }
 
-    public function test_preload_query_reloads_expired_entry(): void
+    public function test_warm_cache_reloads_expired_entry(): void
     {
         $db = $this->cached_connection();
         $sql = 'SELECT name FROM p_items ORDER BY id';
-        $this->assertTrue($db->preload_query($sql));
+        $db->register_warm_query($sql);
+        $this->assertSame(1, $db->warm_cache()['loaded']);
 
         // Kaydı süresi dolmuş gibi göster
         (function () {
@@ -58,7 +59,7 @@ class QueryExecutionPortableTest extends PortableTestCase
             }
         })->call($db);
 
-        $this->assertTrue($db->preload_query($sql));
+        $this->assertSame(1, $db->warm_cache()['loaded']);
         $times = (fn () => array_column($this->query_cache, 'time'))->call($db);
         $this->assertNotContains(0, $times, 'Süresi dolmuş kayıt yeniden yüklenmeliydi');
         $this->assertCount(3, $db->get_results($sql));

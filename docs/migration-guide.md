@@ -120,8 +120,8 @@ foreach ($db->get_chunk("SELECT * FROM large_table", [], 1000) as $chunk) {
 #### 3. Query Cache İyileştirmeleri
 
 ```php
-// Cache preload
-$db->preload_query("SELECT * FROM users WHERE active = ?", [1]);
+// Isıtılacak sorguyu kaydet
+$db->register_warm_query("SELECT * FROM users WHERE active = ?", [1]);
 
 // Cache warm-up
 $db->warm_cache(true);

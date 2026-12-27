@@ -193,7 +193,8 @@ class QueryEventsIntegrationTest extends DatabaseTestCase
     {
         $store = new ArrayPsr16Cache();
         $a = $this->cached_connection($store);
-        $this->assertTrue($a->preload_query('SELECT * FROM ev_items', [], ['items']));
+        $a->register_warm_query('SELECT * FROM ev_items', [], ['items']);
+        $this->assertSame(1, $a->warm_cache()['loaded']);
 
         $b = $this->cached_connection($store);
         $b_events = $this->record($b);
