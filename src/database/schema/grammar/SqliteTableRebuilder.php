@@ -50,7 +50,7 @@ final class SqliteTableRebuilder
 
     /**
      * @param array<string, string> $definitions kolon adı => yeni kolon tanımı
-     * @param list<array{columns: list<string>, on: string, references: list<string>, on_delete: ?string, on_update: ?string, clause: string}> $added
+     * @param list<array{columns: list<string>, on: string, references: list<string>, name: string, on_delete: ?string, on_update: ?string, clause: string}> $added
      * @param list<string> $dropped silinecek yabancı anahtar kısıtlarının adları
      */
     public function rebuild(string $table, array $definitions = [], array $added = [], array $dropped = []): void
@@ -83,10 +83,16 @@ final class SqliteTableRebuilder
             $parsed->remove_foreign_key($name);
         }
         $signatures = [];
+        $names = [];
         foreach ($added as $key) {
             if ($this->rows("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE", [$key['on']]) === []) {
                 throw new \InvalidArgumentException("Referans verilen tablo bulunamadı: {$key['on']}");
             }
+            // SQLite yinelenen kısıt adını kabul eder; drop_foreign() yalnızca birini silerdi
+            if ($parsed->has_constraint($key['name']) || in_array(strtolower($key['name']), $names, true)) {
+                throw new \LogicException("SQLite yeniden kurma: kısıt adı zaten kullanılıyor: {$key['name']}");
+            }
+            $names[] = strtolower($key['name']);
             $parsed->add_constraint($key['clause']);
             $signatures[] = self::signature(
                 $key['on'],

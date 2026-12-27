@@ -247,6 +247,36 @@ class SchemaBuilderPortableTest extends PortableTestCase
         $this->assertSame(1, $this->db->table('b_children')->count());
     }
 
+    public function test_a_foreign_key_name_cannot_be_used_twice(): void
+    {
+        $this->fk_tables();
+        $add = fn (TableBlueprint $t) => $t->foreign('parent_id', 'b_parents');
+        $refused = function (callable $call): bool {
+            try {
+                $call();
+            } catch (\Exception) {
+                return true;
+            }
+
+            return false;
+        };
+
+        $this->assertTrue($refused(fn () => $this->schema->table('b_children', function (TableBlueprint $t) use ($add): void {
+            $add($t);
+            $add($t);
+        })), 'Tek çağrıda aynı ad iki kez kabul edildi');
+        if (self::driver() === 'mysql') {
+            // DDL atomik değil: ilk anahtar kalır
+            $this->schema->table('b_children', fn (TableBlueprint $t) => $t->drop_foreign('parent_id'));
+        }
+        $this->assertTrue($this->orphan_is_accepted());
+
+        $this->schema->table('b_children', $add);
+        $this->assertTrue($refused(fn () => $this->schema->table('b_children', $add)), 'Aynı ad ikinci kez kabul edildi');
+        $this->schema->table('b_children', fn (TableBlueprint $t) => $t->drop_foreign('parent_id'));
+        $this->assertTrue($this->orphan_is_accepted());
+    }
+
     public function test_dropping_an_unknown_foreign_key_fails(): void
     {
         $this->fk_tables();

@@ -123,6 +123,19 @@ final class SqliteTableSql
         throw new \LogicException("SQLite change(): kolon tanımı bulunamadı: {$name}");
     }
 
+    public function has_constraint(string $name): bool
+    {
+        foreach ($this->segments as $tokens) {
+            foreach ($tokens as $i => [$text]) {
+                if (strtoupper($text) === 'CONSTRAINT' && isset($tokens[$i + 1]) && self::is_name($tokens[$i + 1], $name)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public function add_constraint(string $clause): void
     {
         // Kapanış parantezinin hemen önü: son satırdaki "--" yorumu eklemeyi yutamaz
@@ -138,7 +151,7 @@ final class SqliteTableSql
                 $i === 0 || count($tokens) < 3
                 || strtoupper($tokens[0][0]) !== 'CONSTRAINT'
                 || strtoupper($tokens[2][0]) !== 'FOREIGN'
-                || strcasecmp($tokens[1][2] === 'quoted' ? substr($tokens[1][0], 1, -1) : $tokens[1][0], $name) !== 0
+                || ! self::is_name($tokens[1], $name)
             ) {
                 continue;
             }
@@ -174,6 +187,14 @@ final class SqliteTableSql
         }
 
         return "CREATE TABLE {$quoted_table} " . substr($sql, $this->body_start);
+    }
+
+    /** @param array{string, int, string} $token */
+    private static function is_name(array $token, string $name): bool
+    {
+        [$text, , $kind] = $token;
+
+        return strcasecmp($kind === 'quoted' ? substr($text, 1, -1) : $text, $name) === 0;
     }
 
     /** @param array{string, int, string} $token */
