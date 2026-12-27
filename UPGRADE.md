@@ -10,6 +10,7 @@ Geriye uyumsuz değişiklikler:
 | `begin_transaction()` / `commit_transaction()` / `rollback_transaction()` | `begin()` / `commit()` / `rollback()` |
 | `SecurityManager::enforce_prepared_statement()`, `check_query_security()`, `prepare_safe_query()` | bağlı parametre (`?` / `:ad`) ve QueryBuilder |
 | `SecurityManager::sanitize_sql_params()` | `validate_sql_params()` |
+| `SecurityManager::secure_session_start()` | `nsql\security\Session::start()` |
 | `preload_query()`, `warm_cache_for_table()`, `warm_cache_all_tables()`, `set_cache_warming_strategy()` | `register_warm_query()` + `warm_cache()` |
 
 `Model::all()` artık satır nesneleri (`stdClass`) yerine model örnekleri döndürür (`get()` ile aynı). `$row->kolon` erişimi çalışmaya devam eder, ancak cast ve accessor uygulanır; `json_encode()` `to_array()` çıktısını verir; `(array) $row` veya `get_object_vars($row)` kullanan kod `$model->to_array()` kullanmalıdır.

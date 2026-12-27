@@ -948,7 +948,7 @@ Ayarlar ilk `Session::start()` / `Session::manager()` çağrısında verilir; so
 
 CSRF token'ın süresi `CSRF_TOKEN_TTL` (varsayılan 7200 sn, `0` = süresiz) sonunda dolar ve yenilenir; `Session::login()` token'ı da döndürür. Başka yetki değişikliklerinden sonra `SessionManager::rotate_csrf_token()` çağırın. `SecurityManager::generate_csrf_token()` / `validate_csrf_token()` oturum yoksa onu `Session::start()` ile (güvenli cookie ayarlarıyla) başlatır.
 
-> v1.5.30+: `SecurityManager::secure_session_start()` kullanımdan kaldırıldı (deprecated) ve `Session::start()`'a delege ediyor; tek session API'si `SessionManager`.
+> 3.0: `SecurityManager::secure_session_start()` kaldırıldı; `Session::start()` kullanın. Tek session API'si `SessionManager`.
 
 ---
 
