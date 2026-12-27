@@ -402,7 +402,7 @@ Veritabanı dışı yardımcılar v1.13.0'da opsiyonel `nsql\security` namespace
 | `nsql\database\security\security_manager` | `nsql\security\SecurityManager` |
 | `nsql\database\security\session_manager` | `nsql\security\SessionManager` |
 | `nsql\database\security\rate_limiter` | `nsql\security\RateLimiter` |
-| `nsql\database\security\ip_resolver` | `nsql\security\IpResolver` |
+| `nsql\database\security\ip_resolver` | `nsql\security\IpResolver` (3.5+: `nsql\database\support\IpResolver`) |
 | `nsql\database\security\encryption` | `nsql\security\Encryption` |
 | `nsql\database\security\key_manager` | `nsql\security\KeyManager` |
 | `nsql\database\security\audit_logger` | `nsql\security\AuditLogger` |
