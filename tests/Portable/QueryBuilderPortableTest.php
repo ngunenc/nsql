@@ -662,6 +662,61 @@ class QueryBuilderPortableTest extends PortableTestCase
         $this->assertFalse($query()->cursor_paginate(4)['has_more']);
     }
 
+    public function test_cursor_paginate_walks_back_with_prev_cursor(): void
+    {
+        $this->db->table('p_products')->where('sku', '=', 'B1')->update(['price' => 25]);
+        $names = static fn (array $page) => array_map(static fn (object $row) => $row->name, $page['data']);
+
+        foreach ([['id', 'ASC', null], ['price', 'ASC', 'id'], ['price', 'DESC', 'id']] as $args) {
+            $query = fn (?string $cursor) => $this->db->table('p_products')->cursor_paginate(1, $cursor, ...$args);
+
+            $page = $query(null);
+            $this->assertNull($page['prev_cursor']);
+            $forward = [$names($page)];
+            while ($page['next_cursor'] !== null) {
+                $page = $query($page['next_cursor']);
+                $forward[] = $names($page);
+            }
+
+            $backward = [$names($page)];
+            while ($page['prev_cursor'] !== null) {
+                $page = $query($page['prev_cursor']);
+                $this->assertTrue($page['has_more']);
+                $this->assertNotNull($page['next_cursor']);
+                $backward[] = $names($page);
+            }
+            $this->assertSame($forward, array_reverse($backward), $args[0] . ' ' . $args[1]);
+        }
+    }
+
+    public function test_cursor_paginate_prev_page_keeps_order_and_conditions(): void
+    {
+        $query = fn (?string $cursor) => $this->db->table('p_products')
+            ->where('price', '<', 20)->or_where('price', '>', 30)
+            ->cursor_paginate(2, $cursor);
+        $first = $query(null);
+        $second = $query($first['next_cursor']);
+        $back = $query($second['prev_cursor']);
+
+        $this->assertEquals($first['data'], $back['data']);
+        $this->assertNull($back['prev_cursor']);
+        $this->assertSame($first['next_cursor'], $back['next_cursor']);
+    }
+
+    public function test_cursor_paginate_rejects_tampered_prev_cursor(): void
+    {
+        $encode = fn (string $json) => rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+
+        foreach (['{"b":1}', '{"b":[]}', '{"b":[1,2]}', '{"b":[[1]]}', '{"b":[null]}', '{"x":[1]}', '{"b":[1],"x":1}'] as $json) {
+            try {
+                $this->db->table('p_products')->cursor_paginate(2, $encode($json));
+                $this->fail('Geçersiz imleç kabul edildi: ' . $json);
+            } catch (\InvalidArgumentException $e) {
+                $this->assertStringContainsString('imleç', $e->getMessage());
+            }
+        }
+    }
+
     public function test_cursor_paginate_uses_tiebreaker_for_duplicate_values(): void
     {
         $this->db->table('p_products')->where('sku', '=', 'B1')->update(['price' => 25]);

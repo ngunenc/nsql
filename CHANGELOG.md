@@ -6,6 +6,11 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-27
+
+### Added
+- İmleçli sayfalamada geri yön: `cursor_paginate()` sonucu `prev_cursor` içerir (`Model` dahil). Önceki sürümlerin `next_cursor` değerleri çalışmaya devam eder.
+
 ## [3.4.1] - 2026-12-27
 
 ### Fixed

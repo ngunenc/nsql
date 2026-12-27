@@ -340,7 +340,7 @@ abstract class Model implements \JsonSerializable
      *
      * @param (callable(QueryBuilder): mixed)|null $scope Yalnızca filtre; order_by/limit kullanılamaz
      * @param list<string> $with Toplu yüklenecek ilişkiler
-     * @return array{data: list<static>, per_page: int, next_cursor: string|null, has_more: bool}
+     * @return array{data: list<static>, per_page: int, next_cursor: string|null, prev_cursor: string|null, has_more: bool}
      */
     public static function cursor_paginate(
         int $per_page = 15,

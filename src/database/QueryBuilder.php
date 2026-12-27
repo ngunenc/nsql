@@ -1010,15 +1010,16 @@ class QueryBuilder
     }
 
     /**
-     * İmleçli (keyset) sayfa: OFFSET ve COUNT kullanmaz, yalnızca ileri yönde ilerler.
+     * İmleçli (keyset) sayfa: OFFSET ve COUNT kullanmaz; next_cursor ileri, prev_cursor geri gider.
      *
      * $column ve $tiebreaker NULL içermeyen (NULL satırlar sonraki sayfalarda sessizce atlanabilir),
      * select() listesinde bulunan kolonlar olmalıdır. $column
      * benzersiz değilse benzersiz bir $tiebreaker verin; yoksa eşit değerli satırlar atlanır.
      * İmleç kullanıcı girdisi sayılır: yalnızca değer taşır, kolon adları her zaman çağrıdan gelir.
      *
-     * @param string|null $cursor Önceki sayfanın next_cursor değeri (ilk sayfa: null)
-     * @return array{data: list<object>, per_page: int, next_cursor: string|null, has_more: bool}
+     * @param string|null $cursor Bir sayfanın next_cursor ya da prev_cursor değeri (ilk sayfa: null)
+     * @return array{data: list<object>, per_page: int, next_cursor: string|null, prev_cursor: string|null,
+     *     has_more: bool} has_more, next_cursor doluysa true'dur
      * @throws \InvalidArgumentException Geçersiz imleç, yön, boyut veya sıralama kolonu
      * @throws \LogicException Sorguda order_by, limit, offset veya union varsa
      */
@@ -1039,9 +1040,10 @@ class QueryBuilder
         $properties = array_map($this->result_property(...), $columns);
 
         $query = clone $this;
+        $backward = false;
         if ($cursor !== null) {
-            $values = self::decode_cursor($cursor, count($columns));
-            $operator = $direction === 'ASC' ? '>' : '<';
+            [$values, $backward] = self::decode_cursor($cursor, count($columns));
+            $operator = ($direction === 'ASC') !== $backward ? '>' : '<';
             // İmleçteki boş string geçerli bir sıralama değeridir
             $query->allow_empty_string = true;
             $query->constrain(function (self $q) use ($columns, $values, $operator): void {
@@ -1057,32 +1059,50 @@ class QueryBuilder
                         ->or_where($columns[1], $operator, $values[1]));
             });
         }
+        // Geri sayfa: imleçten geriye doğru okunur, sonra sayfa sırasına çevrilir
+        $scan = $backward ? ($direction === 'ASC' ? 'DESC' : 'ASC') : $direction;
         foreach ($columns as $sort) {
-            $query->order_by($sort, $direction);
+            $query->order_by($sort, $scan);
         }
 
         // Bir fazla satır: devamı olup olmadığını COUNT'suz söyler
         $rows = array_values($query->limit($per_page + 1)->get());
-        $has_more = count($rows) > $per_page;
+        $more = count($rows) > $per_page;
         foreach ($rows as $row) {
             foreach ($properties as $property) {
                 if (! property_exists($row, $property)) {
                     throw new \InvalidArgumentException("cursor_paginate(): sonuçta '{$property}' kolonu yok; select() listesine ekleyin.");
                 }
-                if ($has_more && $row->{$property} === null) {
+                if (($more || $cursor !== null) && $row->{$property} === null) {
                     throw new \InvalidArgumentException("cursor_paginate(): '{$property}' kolonu NULL değer içeriyor; NULL olmayan bir kolon kullanın.");
                 }
             }
         }
 
         $data = array_slice($rows, 0, $per_page);
+        if ($backward) {
+            $data = array_reverse($data);
+        }
+        $boundary = static fn (object $row): array => array_map(static fn (string $property) => $row->{$property}, $properties);
         $next = null;
-        if ($has_more) {
-            $tail = $data[$per_page - 1];
-            $next = self::encode_cursor(array_map(fn (string $property) => $tail->{$property}, $properties));
+        $prev = null;
+        if ($data !== []) {
+            // Geri gelindiyse ileride sayfa vardır; ileri gelindiyse geride
+            if ($backward || $more) {
+                $next = self::encode_cursor($boundary($data[count($data) - 1]), false);
+            }
+            if ($backward ? $more : $cursor !== null) {
+                $prev = self::encode_cursor($boundary($data[0]), true);
+            }
         }
 
-        return ['data' => $data, 'per_page' => $per_page, 'next_cursor' => $next, 'has_more' => $has_more];
+        return [
+            'data' => $data,
+            'per_page' => $per_page,
+            'next_cursor' => $next,
+            'prev_cursor' => $prev,
+            'has_more' => $next !== null,
+        ];
     }
 
     private static function cap_per_page(int $per_page): int
@@ -1092,8 +1112,12 @@ class QueryBuilder
         return $max > 0 ? min($per_page, $max) : $per_page;
     }
 
-    /** @param list<mixed> $values */
-    private static function encode_cursor(array $values): string
+    /**
+     * İleri imleç değer listesidir (3.2'den beri aynı biçim); geri imleç {"b": liste}.
+     *
+     * @param list<mixed> $values
+     */
+    private static function encode_cursor(array $values, bool $backward): string
     {
         foreach ($values as $value) {
             if (! is_int($value) && ! is_float($value) && ! is_string($value)) {
@@ -1101,7 +1125,7 @@ class QueryBuilder
             }
         }
         try {
-            $json = json_encode($values, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_UNICODE);
+            $json = json_encode($backward ? ['b' => $values] : $values, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_UNICODE);
         } catch (\JsonException $e) {
             throw new \InvalidArgumentException('cursor_paginate(): sıralama değeri imlece yazılamıyor (UTF-8 değil).', 0, $e);
         }
@@ -1114,13 +1138,17 @@ class QueryBuilder
         return $cursor;
     }
 
-    /** @return list<int|float|string> */
+    /** @return array{0: list<int|float|string>, 1: bool} Değerler ve imlecin geri yönlü olup olmadığı */
     private static function decode_cursor(string $cursor, int $count): array
     {
         $values = null;
         if (strlen($cursor) <= self::MAX_CURSOR_LENGTH) {
             $json = base64_decode(strtr($cursor, '-_', '+/'), true);
-            $values = $json === false ? null : json_decode($json, true, 2);
+            $values = $json === false ? null : json_decode($json, true, 3);
+        }
+        $backward = is_array($values) && array_keys($values) === ['b'];
+        if ($backward) {
+            $values = $values['b'];
         }
         if (! is_array($values) || ! array_is_list($values) || count($values) !== $count) {
             throw new \InvalidArgumentException('Geçersiz imleç.');
@@ -1131,7 +1159,7 @@ class QueryBuilder
             }
         }
 
-        return $values;
+        return [$values, $backward];
     }
 
     /**

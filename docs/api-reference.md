@@ -670,7 +670,8 @@ $first = Post::cursor_paginate(20, column: 'created_at', direction: 'DESC');
 $next = Post::cursor_paginate(20, $first['next_cursor'], column: 'created_at', direction: 'DESC');
 ```
 
-- Yalnızca ileri yön; `next_cursor` son sayfada `null`. İmleci aynı filtre, kolon ve yönle kullanın.
+- `next_cursor` ileri, `prev_cursor` geri gider (v3.5+); son sayfada `next_cursor`, ilk sayfada `prev_cursor` `null`'dur. İmleci aynı filtre, kolon ve yönle kullanın. Satırlar her iki yönde de sayfa sırasıyla döner.
+- Komşu satırlar arada silinmişse imlecin gösterdiği sayfa boş gelebilir ve iki imleç de `null` olur; ilk sayfaya `null` imleçle dönün.
 - **Sıralama kolonunda NULL olmamalı:** okunan satırlarda görülürse hata verilir, ama sonraki sayfalarda NULL satırlar sessizce atlanabilir. `created_at` gibi NULL olabilen kolonlarda buna dikkat edin.
 - Sabit maliyet için `(column, tiebreaker)` üzerinde indeks gerekir.
 - Sıralama kolonları `select()` listesinde bulunmalı; sorguda `order_by`, `limit`, `offset`, `union` kullanılamaz.

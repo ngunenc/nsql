@@ -287,7 +287,7 @@ $first = Post::cursor_paginate(20, db: $db);         // büyük tablolar için
 $next = Post::cursor_paginate(20, $first['next_cursor'], db: $db);
 ```
 
-İmleçli sayfalama yalnızca ileri yönlüdür; sıralama kolonunda NULL olmamalıdır.
+`next_cursor` ileri, `prev_cursor` geri gider (3.5+); sıralama kolonunda NULL olmamalıdır.
 
 ### Şema oluşturucu
 
