@@ -848,7 +848,12 @@ class QueryBuilder
     {
         $value = $this->aggregate('SUM', $column) ?? 0;
 
-        return is_string($value) ? $value + 0 : $value;
+        // MySQL SUM sonucunu metin (DECIMAL) döndürür
+        if (! is_numeric($value)) {
+            throw new \UnexpectedValueException('SUM sayısal olmayan bir değer döndürdü');
+        }
+
+        return $value + 0;
     }
 
     /**

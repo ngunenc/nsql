@@ -833,7 +833,7 @@ class UserService
     
     public function createUser(array $data): int
     {
-        $this->db->begin_transaction();
+        $this->db->begin();
         
         try {
             $userId = $this->db->insert(
@@ -844,11 +844,11 @@ class UserService
             // Event emit
             $this->events->emit('user.created', ['user_id' => $userId, 'data' => $data]);
             
-            $this->db->commit_transaction();
+            $this->db->commit();
             return $userId;
             
         } catch (Exception $e) {
-            $this->db->rollback_transaction();
+            $this->db->rollback();
             throw $e;
         }
     }
