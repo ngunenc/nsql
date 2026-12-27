@@ -20,12 +20,15 @@ trait WriteOperationsTrait
     private int|string|null $returned_insert_id = null;
 
     /**
-     * INSERT çalıştırır ve eklenen kaydın id'sini döndürür (hata: false).
+     * INSERT çalıştırır ve eklenen kaydın id'sini döndürür. Üretilen id yoksa (otomatik artan kolonu
+     * olmayan tablo) satır yazılmıştır ve 0 döner. Hata, THROW_ON_ERROR ayarından bağımsız olarak
+     * QueryException olur.
      *
+     * @param array<int|string, mixed> $params
      * @param string|null $sequence PostgreSQL'de id'nin okunacağı sequence (ör. users_id_seq);
      *                              verilmezse lastval() kullanılır
      */
-    public function insert(string $sql, array $params = [], ?string $sequence = null): int|string|false
+    public function insert(string $sql, array $params = [], ?string $sequence = null): int|string
     {
         $this->set_last_called_method();
         $this->last_results = [];
@@ -34,35 +37,28 @@ trait WriteOperationsTrait
         $this->last_rows_affected = 0;
 
         $stmt = $this->execute_query($sql, $params);
-        if ($stmt !== false && $this->pdo !== null) {
-            $this->last_rows_affected = $stmt->rowCount();
-            $this->last_insert_id = $this->driver
-                ? $this->driver->get_last_insert_id($this->pdo, $sequence)
-                : InsertId::normalize($this->pdo->lastInsertId());
-
-            $this->invalidate_cache_for_write($sql);
-
-            return $this->last_insert_id;
-        }
-
-        return false;
-    }
-
-    /**
-     * insert() gibidir ama `false` döndürmez: hata, THROW_ON_ERROR ayarından bağımsız olarak QueryException olur.
-     * Üretilen id yoksa (otomatik artan kolonu olmayan tablo) satır yazılmıştır ve 0 döner.
-     *
-     * @param array<int|string, mixed> $params
-     * @param string|null $sequence bkz. insert()
-     */
-    public function insert_get_id(string $sql, array $params = [], ?string $sequence = null): int|string
-    {
-        $id = $this->insert($sql, $params, $sequence);
-        if ($id === false) {
+        if ($stmt === false || $this->pdo === null) {
             throw $this->make_query_exception($sql, $params);
         }
 
-        return $id;
+        $this->last_rows_affected = $stmt->rowCount();
+        $this->last_insert_id = $this->driver
+            ? $this->driver->get_last_insert_id($this->pdo, $sequence)
+            : InsertId::normalize($this->pdo->lastInsertId());
+
+        $this->invalidate_cache_for_write($sql);
+
+        return $this->last_insert_id;
+    }
+
+    /**
+     * insert() ile aynıdır (3.5'te eklendi; 4.0'da insert() de `false` döndürmüyor).
+     *
+     * @param array<int|string, mixed> $params
+     */
+    public function insert_get_id(string $sql, array $params = [], ?string $sequence = null): int|string
+    {
+        return $this->insert($sql, $params, $sequence);
     }
 
     /**

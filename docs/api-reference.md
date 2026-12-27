@@ -77,15 +77,13 @@ new Nsql(
 query(string $query, ?int $fetch_mode = null, mixed ...$fetch_mode_args): PDOStatement|false
 // Örnek: $stmt = $db->query("SELECT * FROM users WHERE id = ?", [1]);
 
-// Veri ekleme (son insert ID döndürür)
-insert(string $sql, array $params = []): int|false
+// Veri ekleme (son insert ID döndürür; otomatik artan id yoksa satır yazılır ve 0 döner)
+// Hata THROW_ON_ERROR'dan bağımsız QueryException olur (v4.0+; false dönmez)
+insert(string $sql, array $params = [], ?string $sequence = null): int|string
 // Örnek: $id = $db->insert("INSERT INTO users (name, email) VALUES (?, ?)", ['John', 'john@example.com']);
+insert_get_id(string $sql, array $params = [], ?string $sequence = null): int|string   // v3.5+, insert() ile aynı
 
 // Toplu veri ekleme
-insert_get_id(string $sql, array $params = [], ?string $sequence = null): int|string   // v3.5+
-// insert() gibi; false döndürmez, hata THROW_ON_ERROR'dan bağımsız QueryException olur.
-// Otomatik artan id yoksa satır yazılır ve 0 döner.
-
 batch_insert(string $table, array $data, bool $use_transaction = true): int
 // Örnek: $count = $db->batch_insert('users', [['name' => 'John'], ['name' => 'Jane']]);
 

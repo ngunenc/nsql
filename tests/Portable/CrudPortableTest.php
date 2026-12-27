@@ -3,6 +3,7 @@
 namespace Tests\Portable;
 
 use nsql\database\exceptions\QueryException;
+use nsql\database\orm\Model;
 use Tests\Support\PortableTestCase;
 
 class CrudPortableTest extends PortableTestCase
@@ -37,6 +38,39 @@ class CrudPortableTest extends PortableTestCase
         $this->assertSame(['Ali', 'Veli'], array_map(fn ($r) => $r->name, $rows));
 
         $this->assertNull($this->db->get_row('SELECT * FROM p_users WHERE id = ?', [99]));
+    }
+
+    public function test_insert_throws_even_when_throw_on_error_is_off(): void
+    {
+        $this->db->set_throw_on_error(false);
+
+        try {
+            $this->db->insert('INSERT INTO p_users (name) VALUES (?)', [null]);
+            $refused = false;
+        } catch (QueryException $e) {
+            $refused = true;
+        } finally {
+            $this->db->set_throw_on_error(true);
+        }
+
+        $this->assertTrue($refused, 'insert() false döndürmemeli');
+    }
+
+    public function test_model_save_returns_false_on_insert_error_when_throw_on_error_is_off(): void
+    {
+        $model = new class ($this->db) extends Model {
+            protected string $table = 'p_users';
+            protected array $fillable = ['name'];
+            protected bool $timestamps = false;
+        };
+        $model->name = null;
+
+        $this->db->set_throw_on_error(false);
+        try {
+            $this->assertFalse($model->save());
+        } finally {
+            $this->db->set_throw_on_error(true);
+        }
     }
 
     public function test_update_and_delete_report_affected_rows(): void

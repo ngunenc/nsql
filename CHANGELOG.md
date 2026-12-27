@@ -6,6 +6,9 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+### Changed (geriye uyumsuz)
+- `Nsql::insert()` hata durumunda `false` döndürmez; `THROW_ON_ERROR` ayarından bağımsız olarak `QueryException` fırlatır. Başarıda dönüş aynıdır: eklenen id (yoksa `0`). Dönüş tipi `int|string` (#74). `Model::save()` sözleşmesi değişmedi.
+
 ## [3.5.0] - 2026-12-28
 
 ### Added

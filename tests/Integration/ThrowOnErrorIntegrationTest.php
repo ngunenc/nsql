@@ -66,7 +66,6 @@ class ThrowOnErrorIntegrationTest extends DatabaseTestCase
 
         $this->assertFalse($this->db->update('UPDATE no_such_table SET a = 1'));
         $this->assertFalse($this->db->delete('DELETE FROM no_such_table'));
-        $this->assertFalse($this->db->insert('INSERT INTO no_such_table (a) VALUES (1)'));
         $this->assertSame([], $this->db->get_results('SELECT * FROM no_such_table'));
         $this->assertNull($this->db->get_row('SELECT * FROM no_such_table'));
         $this->assertStringContainsString('no_such_table', (string) $this->db->get_last_error());

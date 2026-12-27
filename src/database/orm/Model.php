@@ -848,8 +848,13 @@ abstract class Model implements \JsonSerializable
                 return false;
             }
         } else {
-            $id = $this->db->insert($sql, array_values($data));
-            if ($id === false) {
+            try {
+                $id = $this->db->insert($sql, array_values($data));
+            } catch (QueryException $e) {
+                if ($this->db->throw_on_error()) {
+                    throw $e;
+                }
+
                 return false;
             }
         }

@@ -204,7 +204,7 @@ class RateLimiter implements RateLimiterInterface
         $db->begin();
 
         try {
-            // Nsql::get_row()/insert() hataları yutar; kilit zaman aşımı gibi hatalar burada yayılmalı.
+            // THROW_ON_ERROR=false iken Nsql::get_row() hataları yutar; kilit zaman aşımı gibi hatalar burada yayılmalı.
             $pdo = $db->get_pdo() ?? throw new \RuntimeException('PDO bağlantısı yok');
 
             $pdo->prepare(

@@ -1058,10 +1058,7 @@ $result = $db->insert("INSERT INTO users (name) VALUES (?)", ['John']);
 ✅ **DOĞRU:**
 ```php
 try {
-    $id = $db->insert("INSERT INTO users (name) VALUES (?)", ['John']);
-    if ($id === false) {
-        throw new Exception("Insert başarısız: " . $db->get_last_error());
-    }
+    $id = $db->insert("INSERT INTO users (name) VALUES (?)", ['John']); // hata: QueryException
 } catch (QueryException $e) {
     error_log("Database error: " . $e->getMessage());
     throw $e;

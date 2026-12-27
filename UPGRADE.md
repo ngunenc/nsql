@@ -1,5 +1,28 @@
 # Yükseltme Rehberi
 
+## 3.5 → 4.0
+
+### `insert()` artık `false` döndürmez (#74)
+
+```php
+// 3.x (THROW_ON_ERROR=false)
+if ($db->insert($sql, $params) === false) {
+    echo $db->get_last_error();
+}
+
+// 4.0
+try {
+    $id = $db->insert($sql, $params);
+} catch (\nsql\database\exceptions\QueryException $e) {
+    echo $e->getMessage();
+}
+```
+
+- Başarıda dönüş aynıdır; `insert_get_id()` `insert()` ile eşdeğerdir.
+- `if (! $db->insert(...))` yazmayın: otomatik artan kolonu olmayan tabloda başarılı ekleme `0` döndürür.
+- `insert()` metodunu ezen alt sınıf dönüş tipini `int|string` yapmalıdır (`|false` ölümcül hata verir).
+- `update()`, `delete()` ve diğer metotların `THROW_ON_ERROR=false` davranışı değişmedi.
+
 ## 3.0 → 3.5
 
 Geriye uyumsuz değişiklik yoktur: `composer update ngunenc/nsql` yeterlidir. Yeni metot adları alt sınıflarınızdaki

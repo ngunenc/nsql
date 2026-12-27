@@ -60,7 +60,6 @@ class QueryBuilderPortableTest extends PortableTestCase
         $this->db->set_throw_on_error(false);
 
         $this->assertSame(4, $this->db->insert_get_id($sql, [2, 7]));
-        $this->assertFalse($this->db->insert($sql, [null, 1]));
         $this->expectException(\nsql\database\exceptions\QueryException::class);
         $this->db->insert_get_id($sql, [null, 1]);
     }
