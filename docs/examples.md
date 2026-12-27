@@ -203,7 +203,7 @@ use nsql\database\Nsql;
 
 $db = new Nsql();
 
-$db->begin_transaction();
+$db->begin();
 
 try {
     // Kullanıcı ekle
@@ -218,11 +218,11 @@ try {
         ['user_id' => $userId, 'bio' => 'Test kullanıcısı profili']
     );
     
-    $db->commit_transaction();
+    $db->commit();
     echo "Transaction başarılı!";
     
 } catch (Exception $e) {
-    $db->rollback_transaction();
+    $db->rollback();
     echo "Transaction geri alındı: " . $e->getMessage();
 }
 ?>
@@ -236,7 +236,7 @@ use nsql\database\Nsql;
 
 $db = new Nsql();
 
-$db->begin_transaction();
+$db->begin();
 
 try {
     // Ana işlem
@@ -246,7 +246,7 @@ try {
     );
     
     // Alt transaction
-    $db->begin_transaction();
+    $db->begin();
     
     try {
         // Sipariş detayları
@@ -255,18 +255,18 @@ try {
             ['order_id' => $orderId, 'product_id' => 1, 'quantity' => 2]
         );
         
-        $db->commit_transaction();
+        $db->commit();
         
     } catch (Exception $e) {
-        $db->rollback_transaction();
+        $db->rollback();
         throw $e;
     }
     
-    $db->commit_transaction();
+    $db->commit();
     echo "Sipariş oluşturuldu!";
     
 } catch (Exception $e) {
-    $db->rollback_transaction();
+    $db->rollback();
     echo "Hata: " . $e->getMessage();
 }
 ?>

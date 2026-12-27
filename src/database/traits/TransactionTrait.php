@@ -232,17 +232,25 @@ trait TransactionTrait
 
     /**
      * Geriye dönük alias'lar.
+     *
+     * @deprecated 2.9.0 `begin()` kullanın; 3.0'da kaldırılacak.
      */
     public function begin_transaction(): void
     {
         $this->begin();
     }
 
+    /**
+     * @deprecated 2.9.0 `commit()` kullanın; 3.0'da kaldırılacak.
+     */
     public function commit_transaction(): bool
     {
         return $this->commit();
     }
 
+    /**
+     * @deprecated 2.9.0 `rollback()` kullanın; 3.0'da kaldırılacak.
+     */
     public function rollback_transaction(): bool
     {
         return $this->rollback();

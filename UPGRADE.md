@@ -1,5 +1,21 @@
 # Yükseltme Rehberi
 
+## 2.8 → 2.9
+
+Kod değişikliği gerekmez. Davranış değişiklikleri:
+
+- `Validator` `integer` kuralı negatif tamsayı metnini (`"-5"`) kabul eder.
+- Birden çok tabloyu okuyan sorgunun cache süresi artık tabloların en kısa TTL'idir.
+
+3.0'da kaldırılacak (2.9'da `@deprecated` işaretli):
+
+| Kaldırılacak | Yerine |
+|---|---|
+| `ErrorHandlingTrait` yardımcıları | `safe_execute()` |
+| `begin_transaction()` / `commit_transaction()` / `rollback_transaction()` | `begin()` / `commit()` / `rollback()` |
+| `SecurityManager::enforce_prepared_statement()`, `check_query_security()`, `prepare_safe_query()`, `sanitize_query()` | bağlı parametre ve QueryBuilder |
+| `preload_query()`, `warm_cache_for_table()`, `warm_cache_all_tables()` | `register_warm_query()` + `warm_cache()` |
+
 ## 2.8.1 → 2.8.2
 
 Kod değişikliği gerekmez. `sql_injection_attempt` ve `SecurityManager` SQL uyarı audit kayıtları daha fazla maskelenir; bu kayıtları ayrıştıran araçlarınız varsa kontrol edin.

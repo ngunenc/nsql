@@ -31,6 +31,36 @@ class QueryBuilderPortableTest extends PortableTestCase
         ]);
     }
 
+    public function test_aggregates(): void
+    {
+        $products = fn () => $this->db->table('p_products');
+
+        $this->assertSame(195, $products()->sum('price'));
+        $this->assertSame(48.75, $products()->avg('price'));
+        $this->assertSame(10, (int) $products()->min('price'));
+        $this->assertSame(120, (int) $products()->max('p_products.price'));
+        $this->assertSame('Defter', $products()->min('name'));
+
+        $none = fn () => $this->db->table('p_products')->where('price', '>', 10_000);
+        $this->assertSame(0, $none()->sum('price'));
+        $this->assertNull($none()->avg('price'));
+        $this->assertNull($none()->max('price'));
+    }
+
+    public function test_aggregates_respect_limit_and_keep_builder_unchanged(): void
+    {
+        $query = $this->db->table('p_products')->order_by('price', 'DESC')->limit(2);
+
+        $this->assertSame(160, $query->sum('p_products.price'));
+        $this->assertCount(2, $query->get());
+    }
+
+    public function test_aggregates_reject_invalid_column(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->db->table('p_products')->sum('price) FROM p_orders --');
+    }
+
     public function test_where_variants(): void
     {
         $names = fn ($builder) => $builder->order_by('id')->pluck('name');

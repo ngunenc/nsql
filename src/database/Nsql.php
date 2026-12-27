@@ -656,6 +656,8 @@ class Nsql
      * @param array $tables İlgili tablolar (opsiyonel, otomatik çıkarılır)
      * @param bool $force Cache'de olsa bile sorguyu yeniden çalıştırıp kaydı yeniler (#99)
      * @return bool Başarılı ise true
+     *
+     * @deprecated 2.9.0 `register_warm_query()` + `warm_cache()` kullanın; 3.0'da kaldırılacak.
      */
     public function preload_query(string $query, array $params = [], array $tags = [], array $tables = [], bool $force = false): bool
     {

@@ -837,22 +837,72 @@ class QueryBuilder
      */
     public function count(string $column = '*'): int
     {
-        $aggregate = 'COUNT(' . ($column === '*' ? '*' : $this->compile_reference($column)) . ') AS '
-            . $this->db->quote_identifier('aggregate');
+        return (int) ($this->aggregate('COUNT', $column) ?? 0);
+    }
 
-        if ($this->group_by !== [] || $this->unions !== [] || $this->limit !== null || $this->offset > 0 || $this->distinct) {
-            $outer = new self($this->db);
-            $outer->from(clone $this, 'nsql_count');
-            $outer->columns = [[$aggregate]];
-            $row = $outer->first();
-        } else {
-            $query = clone $this;
-            $query->columns = [[$aggregate]];
-            $query->order_by = [];
-            $row = $query->first();
+    /**
+     * Kolonun toplamı; satır yoksa 0. group_by / union / limit / distinct kullanan sorguda
+     * toplam, sorgunun sonuç kümesi üzerinden alınır (kolon select() listesinde olmalı).
+     */
+    public function sum(string $column): int|float
+    {
+        $value = $this->aggregate('SUM', $column) ?? 0;
+
+        return is_string($value) ? $value + 0 : $value;
+    }
+
+    /**
+     * Kolonun ortalaması; satır yoksa null.
+     */
+    public function avg(string $column): ?float
+    {
+        $value = $this->aggregate('AVG', $column);
+
+        return $value === null ? null : (float) $value;
+    }
+
+    /**
+     * Kolonun en küçük değeri (sürücünün döndürdüğü türde); satır yoksa null.
+     */
+    public function min(string $column): mixed
+    {
+        return $this->aggregate('MIN', $column);
+    }
+
+    /**
+     * Kolonun en büyük değeri (sürücünün döndürdüğü türde); satır yoksa null.
+     */
+    public function max(string $column): mixed
+    {
+        return $this->aggregate('MAX', $column);
+    }
+
+    private function aggregate(string $function, string $column): mixed
+    {
+        $wrap = $this->group_by !== [] || $this->unions !== [] || $this->limit !== null || $this->offset > 0
+            || $this->distinct;
+
+        // Dış sorguda iç sorgunun tablo adı görünmez: yalnızca kolon adı kalır
+        if ($wrap && $column !== '*') {
+            $parts = explode('.', $column);
+            $this->compile_reference($column);
+            $column = end($parts);
         }
 
-        return (int) ($row->aggregate ?? 0);
+        $select = $function . '(' . ($column === '*' && $function === 'COUNT' ? '*' : $this->compile_reference($column))
+            . ') AS ' . $this->db->quote_identifier('aggregate');
+
+        if ($wrap) {
+            $query = new self($this->db);
+            $query->from(clone $this, 'nsql_aggregate');
+        } else {
+            $query = clone $this;
+            $query->order_by = [];
+        }
+        $query->columns = [[$select]];
+        $row = $query->first();
+
+        return $row->aggregate ?? null;
     }
 
     /**

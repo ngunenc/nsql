@@ -845,6 +845,8 @@ trait CacheTrait
      *     loaded: int,
      *     errors: array<int, array{table: string, query: string, error: string}>
      * }
+     *
+     * @deprecated 2.9.0 `register_warm_query()` + `warm_cache()` kullanın; 3.0'da kaldırılacak.
      */
     public function warm_cache_for_table(string $table): array
     {
@@ -900,6 +902,8 @@ trait CacheTrait
      *     loaded: int,
      *     errors: array<int, array{table: string, query: string, error: string}>
      * }
+     *
+     * @deprecated 2.9.0 `register_warm_query()` + `warm_cache()` kullanın; 3.0'da kaldırılacak.
      */
     public function warm_cache_all_tables(): array
     {

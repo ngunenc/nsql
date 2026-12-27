@@ -208,6 +208,8 @@ class SecurityManager
     /**
      * Prepared statement kullanımını teşvik eder.
      * Strict mode: doğrudan string literal bağlanan kalıplarda istisna; değilse audit log.
+     *
+     * @deprecated 2.9.0 Regex tabanlı kontrol güvence vermez; bağlı parametre kullanın. 3.0'da kaldırılacak.
      */
     public static function enforce_prepared_statement(string $sql): void
     {
@@ -234,6 +236,8 @@ class SecurityManager
     /**
      * SQL enjeksiyon kontrolü
      * Strict mode: istisna; değilse audit log.
+     *
+     * @deprecated 2.9.0 Regex tabanlı kontrol güvence vermez; bağlı parametre kullanın. 3.0'da kaldırılacak.
      */
     public static function check_query_security(string $sql): void
     {

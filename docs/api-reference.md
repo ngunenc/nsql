@@ -141,15 +141,15 @@ get_chunk(string $query, array $params = [], ?int $chunk_size = null): Generator
 ```php
 // Transaction başlatma (nested transaction destekler)
 begin(): void
-begin_transaction(): void  // Alias
+begin_transaction(): void  // Alias, 3.0'da kaldırılacak
 
 // Transaction commit
 commit(): bool
-commit_transaction(): bool  // Alias
+commit_transaction(): bool  // Alias, 3.0'da kaldırılacak
 
 // Transaction rollback
 rollback(): bool
-rollback_transaction(): bool  // Alias
+rollback_transaction(): bool  // Alias, 3.0'da kaldırılacak
 // commit()/rollback() sunucuda açık transaction yoksa (DDL implicit commit) exception fırlatmaz.
 
 // Callable ile transaction (v1.8.0+): başarıda commit, exception'da rollback + yeniden fırlatma
@@ -312,6 +312,10 @@ first(): ?object
 
 // Yardımcılar (v1.9.0+)
 count(string $column = '*'): int          // GROUP BY / UNION / LIMIT varsa alt sorgu üzerinden sayar
+sum(string $column): int|float            // satır yoksa 0 (v2.9.0+)
+avg(string $column): ?float               // satır yoksa null
+min(string $column): mixed                // satır yoksa null; max() de aynı
+max(string $column): mixed
 exists(): bool
 pluck(string $column, ?string $key = null): array
 value(string $column): mixed              // ilk satırın değeri, yoksa null
@@ -764,16 +768,16 @@ $db->update(
 ### Transaction Kullanımı
 
 ```php
-$db->begin_transaction();
+$db->begin();
 
 try {
     $db->insert("INSERT INTO users (name) VALUES (:name)", ['name' => 'User 1']);
     $db->insert("INSERT INTO users (name) VALUES (:name)", ['name' => 'User 2']);
     
-    $db->commit_transaction();
+    $db->commit();
     echo "Transaction başarılı!";
 } catch (Exception $e) {
-    $db->rollback_transaction();
+    $db->rollback();
     echo "Transaction geri alındı: " . $e->getMessage();
 }
 ```
