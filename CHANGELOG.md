@@ -12,7 +12,7 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 - Debug çıktısının CSS'i `src/database/templates/debug.css` dosyasına taşındı; parametre tipi belirleme tek trait'te.
 
 ### Removed (geriye uyumsuz)
-- `ErrorHandlingTrait`, transaction takma adları, `SecurityManager` regex SQL kontrolleri, `sanitize_sql_params()`, `preload_query()`, `warm_cache_for_table()`, `warm_cache_all_tables()`, `set_cache_warming_strategy()`. Karşılıkları: [UPGRADE.md](UPGRADE.md).
+- `ErrorHandlingTrait`, transaction takma adları, `SecurityManager` regex SQL kontrolleri, `SecurityManager::secure_session_start()`, `sanitize_sql_params()`, `preload_query()`, `warm_cache_for_table()`, `warm_cache_all_tables()`, `set_cache_warming_strategy()`. Karşılıkları: [UPGRADE.md](UPGRADE.md).
 - `Nsql` üzerindeki session / CSRF / XSS statik metotları ve `SessionFacadeTrait`; yerine `nsql\security\Session` ve `SecurityManager::escape_html()`.
 - 1.x `snake_case` sınıf adları (`nsql\database\query_builder` vb.) artık çözülmez; `PascalCase` adları kullanın.
 
