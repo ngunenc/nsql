@@ -3,7 +3,7 @@
 namespace Tests\Unit;
 
 use nsql\database\Config;
-use nsql\security\IpResolver;
+use nsql\database\support\IpResolver;
 use nsql\security\SecurityManager;
 use PHPUnit\Framework\TestCase;
 

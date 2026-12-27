@@ -23,6 +23,13 @@ try {
 - `insert()` metodunu ezen alt sınıf dönüş tipini `int|string` yapmalıdır (`|false` ölümcül hata verir).
 - `update()`, `delete()` ve diğer metotların `THROW_ON_ERROR=false` davranışı değişmedi.
 
+### Eski sınıf adları kaldırıldı
+
+| Kaldırılan | Yerine |
+|---|---|
+| `nsql\database\security\{QueryAnalyzer, SensitiveDataFilter, SqlText}` | `nsql\database\sql\…` |
+| `nsql\security\{IpResolver, PhpSecurityAdvisories}` | `nsql\database\support\…` |
+
 ## 3.0 → 3.5
 
 Geriye uyumsuz değişiklik yoktur: `composer update ngunenc/nsql` yeterlidir. Yeni metot adları alt sınıflarınızdaki

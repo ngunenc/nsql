@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use nsql\security\PhpSecurityAdvisories;
+use nsql\database\support\PhpSecurityAdvisories;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

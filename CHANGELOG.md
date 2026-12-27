@@ -8,6 +8,7 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ### Changed (geriye uyumsuz)
 - `Nsql::insert()` hata durumunda `false` döndürmez; `THROW_ON_ERROR` ayarından bağımsız olarak `QueryException` fırlatır. Başarıda dönüş aynıdır: eklenen id (yoksa `0`). Dönüş tipi `int|string` (#74). `Model::save()` sözleşmesi değişmedi.
+- 3.x'te takma ad olarak kalan sınıf adları kaldırıldı: `nsql\database\security\{QueryAnalyzer, SensitiveDataFilter, SqlText}` ve `nsql\security\{IpResolver, PhpSecurityAdvisories}` (yeni yerleri `nsql\database\sql` ve `nsql\database\support`).
 
 ## [3.5.0] - 2026-12-28
 
