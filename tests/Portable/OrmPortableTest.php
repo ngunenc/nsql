@@ -38,6 +38,12 @@ class Author extends Model
         return $this->belongs_to_many(Tag::class, scope: fn ($q) => $q->order_by('name'));
     }
 
+    /** @return list<Tag> */
+    public function first_tags(): array
+    {
+        return $this->belongs_to_many(Tag::class, scope: fn ($q) => $q->order_by('name')->limit(3));
+    }
+
     /** OR içeren scope: yalnızca bu yazarın kayıtlarına uygulanmalı */
     /** @return list<Post> */
     public function featured_posts(): array
@@ -951,6 +957,35 @@ class OrmPortableTest extends PortableTestCase
 
         Author::eager_load($authors, 'tags.authors');
         $this->assertSame(['A', 'B'], self::names($authors[0]->tags[0]->authors));
+    }
+
+    /** 1000'den fazla bağda anahtarlar parçalanıp scope sıralaması ve limit bozuluyordu */
+    public function test_belongs_to_many_keeps_scope_order_and_limit_above_chunk_size(): void
+    {
+        $author = $this->author('A');
+        $names = array_map(fn (int $i) => sprintf('t%04d', $i), range(1100, 1));
+        $this->db->table('p_tags')->insert_many(array_map(fn (string $name) => ['name' => $name], $names));
+        $author->attach_related('tags', array_map(fn (object $row) => (int) $row->id, $this->db->table('p_tags')->get()));
+        $sorted = array_reverse($names);
+
+        $this->assertSame($sorted, self::names($author->tags));
+        $this->assertSame(array_slice($sorted, 0, 3), self::names($author->first_tags()));
+    }
+
+    /** Fark, başka süreçte yazılan pivot satırını görmeli (query cache'ten okunmamalı) */
+    public function test_sync_related_sees_rows_written_by_another_connection(): void
+    {
+        Config::set('query_cache_enabled', true);
+        $this->db = $this->connect();
+        $author = $this->author('A');
+        $tags = $this->tags('a', 'b');
+        $this->assertSame(1, $author->attach_related('tags', $tags['a']));
+        $this->assertSame(['a'], self::names($author->tags));
+
+        $this->connect()->table('author_tag')->insert_many([['author_id' => $author->get_key(), 'tag_id' => $tags['b']->get_key()]]);
+
+        $changes = $author->sync_related('tags', [$tags['a']]);
+        $this->assertEquals([$tags['b']->get_key()], $changes['detached']);
     }
 
     public function test_attach_and_detach_related(): void

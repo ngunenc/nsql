@@ -599,7 +599,7 @@ Model::eager_load(array $models, string ...$relations): array
 
 - `belongs_to`, `has_one`, `has_many`, `belongs_to_many` desteklenir; ilişki metodu bu yardımcılardan birini döndürmüyorsa `InvalidArgumentException`.
 - `has_many` scope'u (sıralama, filtre) toplu sorguya uygulanır; scope içindeki `limit()` ebeveyn başına değil toplam sonuca uygulanır.
-- 1000'den fazla anahtar parçalara bölünür (parça başına bir sorgu). Soft delete'li ilişkili modellerde silinmişler hariç tutulur.
+- 1000'den fazla anahtar parçalara bölünür (parça başına bir sorgu; `belongs_to_many` ebeveyn anahtarlarını böler ve parça başına pivot + ilişkili tablo olmak üzere iki sorgu çalıştırır, bağ sayısı scope sıralamasını ve limitini bozmaz). Soft delete'li ilişkili modellerde silinmişler hariç tutulur.
 - Aynı yazara ait gönderiler aynı `Author` örneğini paylaşır.
 
 #### İç içe yollar (v3.1+)

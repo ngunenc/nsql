@@ -37,6 +37,42 @@ final class RelationLoader
     }
 
     /**
+     * belongs_to_many okuması, ebeveyn parçası başına iki sorgu (pivot, ilişkili tablo).
+     *
+     * Parçalama ebeveyn anahtarlarındadır: bir ebeveynin bütün satırları tek sorgudan gelir,
+     * scope'taki sıralama ve limit ilişkili kayıt sayısından etkilenmez.
+     *
+     * @param array<string, mixed> $definition belongs_to_many tanımı
+     * @param list<mixed> $parents
+     * @return iterable<array{list<array{mixed, mixed}>, iterable<object>}> [pivot çiftleri, ilişkili satırlar]
+     */
+    public static function fetch_through_pivot(
+        Nsql $db,
+        Model $related,
+        array $definition,
+        array $parents,
+        string $related_key
+    ): iterable {
+        foreach (array_chunk($parents, self::CHUNK_SIZE) as $chunk) {
+            $pairs = self::fetch_pivot($db, $definition, $chunk);
+            if ($pairs === []) {
+                continue;
+            }
+            $linked = $db->table($definition['pivot'])
+                ->select($definition['related_pivot_key'])
+                ->where_in($definition['foreign_key'], $chunk);
+            $builder = $related->query()->constrain(
+                fn (QueryBuilder $q) => $q->where_in_subquery($related_key, $linked)
+            );
+            if ($definition['scope'] !== null) {
+                $definition['scope']($builder);
+            }
+
+            yield [$pairs, $builder->get()];
+        }
+    }
+
+    /**
      * @param array<string, mixed> $definition belongs_to_many tanımı
      * @param list<mixed> $parents
      * @return list<array{mixed, mixed}> [ebeveyn anahtarı, ilişkili anahtar]

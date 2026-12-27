@@ -161,21 +161,22 @@ trait ManyToManyTrait
             return [];
         }
 
-        // ilişkili anahtar => [ebeveyn anahtarı => true]
-        $links = [];
-        foreach (RelationLoader::fetch_pivot($related->db, $definition, $values) as [$parent, $child]) {
-            $links[(string) $child][(string) $parent] = true;
-        }
-        if ($links === []) {
-            return [];
-        }
-
         $by_parent = [];
-        $ids = array_map(strval(...), array_keys($links));
-        foreach (RelationLoader::fetch_grouped($related, $related_key, $ids, $definition['scope']) as $key => $rows) {
-            $model = $related->new_from_row($rows[0]);
-            foreach (array_keys($links[$key] ?? []) as $parent) {
-                $by_parent[(string) $parent][] = $model;
+        $models = [];
+        foreach (RelationLoader::fetch_through_pivot($related->db, $related, $definition, $values, $related_key) as [$pairs, $rows]) {
+            // ilişkili anahtar => [ebeveyn anahtarı => true]
+            $links = [];
+            foreach ($pairs as [$parent, $child]) {
+                $links[(string) $child][(string) $parent] = true;
+            }
+            // Dağıtım satır sırasıyla: scope'taki sıralama her ebeveynde korunur
+            foreach ($rows as $row) {
+                $key = (string) $row->{$related_key};
+                $models[$key] ??= $related->new_from_row($row);
+                foreach (array_keys($links[$key] ?? []) as $parent) {
+                    $by_parent[(string) $parent][] = $models[$key];
+                }
+                unset($links[$key]);
             }
         }
 
