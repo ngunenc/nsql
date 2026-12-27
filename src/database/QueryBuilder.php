@@ -1012,7 +1012,8 @@ class QueryBuilder
     /**
      * İmleçli (keyset) sayfa: OFFSET ve COUNT kullanmaz, yalnızca ileri yönde ilerler.
      *
-     * $column ve $tiebreaker NULL içermeyen, select() listesinde bulunan kolonlar olmalıdır. $column
+     * $column ve $tiebreaker NULL içermeyen (NULL satırlar sonraki sayfalarda sessizce atlanabilir),
+     * select() listesinde bulunan kolonlar olmalıdır. $column
      * benzersiz değilse benzersiz bir $tiebreaker verin; yoksa eşit değerli satırlar atlanır.
      * İmleç kullanıcı girdisi sayılır: yalnızca değer taşır, kolon adları her zaman çağrıdan gelir.
      *
@@ -1044,12 +1045,16 @@ class QueryBuilder
             // İmleçteki boş string geçerli bir sıralama değeridir
             $query->allow_empty_string = true;
             $query->constrain(function (self $q) use ($columns, $values, $operator): void {
-                $q->where($columns[0], $operator, $values[0]);
-                if (isset($columns[1])) {
-                    $q->or_where(fn (self $tie) => $tie
-                        ->where($columns[0], '=', $values[0])
-                        ->where($columns[1], $operator, $values[1]));
+                if (! isset($columns[1])) {
+                    $q->where($columns[0], $operator, $values[0]);
+
+                    return;
                 }
+                // Dış koşul aralık sınırıdır (indeks kullanılır); en üstte OR olsaydı baştan taranırdı
+                $q->where($columns[0], $operator . '=', $values[0])
+                    ->where(fn (self $tie) => $tie
+                        ->where($columns[0], $operator, $values[0])
+                        ->or_where($columns[1], $operator, $values[1]));
             });
         }
         foreach ($columns as $sort) {
@@ -1096,12 +1101,17 @@ class QueryBuilder
             }
         }
         try {
-            $json = json_encode($values, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+            $json = json_encode($values, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_UNICODE);
         } catch (\JsonException $e) {
             throw new \InvalidArgumentException('cursor_paginate(): sıralama değeri imlece yazılamıyor (UTF-8 değil).', 0, $e);
         }
 
-        return rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+        $cursor = rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+        if (strlen($cursor) > self::MAX_CURSOR_LENGTH) {
+            throw new \InvalidArgumentException('cursor_paginate(): sıralama değeri imleç için çok uzun; daha kısa bir kolon kullanın.');
+        }
+
+        return $cursor;
     }
 
     /** @return list<int|float|string> */

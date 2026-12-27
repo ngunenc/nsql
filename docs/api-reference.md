@@ -625,7 +625,9 @@ $next = Post::cursor_paginate(20, $first['next_cursor'], column: 'created_at', d
 ```
 
 - Yalnızca ileri yön; `next_cursor` son sayfada `null`. İmleci aynı filtre, kolon ve yönle kullanın.
-- Sıralama kolonları NULL içermemeli ve `select()` listesinde bulunmalı; sorguda `order_by`, `limit`, `offset`, `union` kullanılamaz.
+- **Sıralama kolonunda NULL olmamalı:** okunan satırlarda görülürse hata verilir, ama sonraki sayfalarda NULL satırlar sessizce atlanabilir. `created_at` gibi NULL olabilen kolonlarda buna dikkat edin.
+- Sabit maliyet için `(column, tiebreaker)` üzerinde indeks gerekir.
+- Sıralama kolonları `select()` listesinde bulunmalı; sorguda `order_by`, `limit`, `offset`, `union` kullanılamaz.
 - `QueryBuilder`'da `$column` benzersiz değilse benzersiz bir `$tiebreaker` verin, yoksa eşit değerli satırlar atlanır. `Model::cursor_paginate()` birincil anahtarı kendisi ekler.
 - İmleç istemciden gelir: imzalı ya da gizli değildir, sıralama kolonlarının son değerlerini okunabilir biçimde taşır. Gizli bir kolona göre sayfalamayın. Bozuk imleç `InvalidArgumentException` verir; tipi kolonla uyuşmayan değer sürücüye göre `QueryException` verebilir.
 - `per_page`, `PAGINATE_MAX_PER_PAGE` ile sınırlanır.

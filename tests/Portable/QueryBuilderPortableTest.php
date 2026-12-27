@@ -705,24 +705,52 @@ class QueryBuilderPortableTest extends PortableTestCase
             [\InvalidArgumentException::class, fn () => $table()->cursor_paginate(0)],
             [\InvalidArgumentException::class, fn () => $table()->cursor_paginate(2, null, 'id', 'SIDEWAYS')],
             [\InvalidArgumentException::class, fn () => $table()->select('name')->cursor_paginate(2)],
-            // NULL sıralama değeri: imleç ilerleyemez ya da satır atlanır
-            [\InvalidArgumentException::class, fn () => $table()->cursor_paginate(1, null, 'category', 'DESC', 'id')],
         ];
-        $this->db->table('p_products')->where('sku', '!=', 'C1')->update(['category' => 'aaa']);
 
         foreach ($calls as $i => [$exception, $call]) {
             try {
-                $page = $call();
-                // NULL'ların sonda sıralandığı sürücüde (DESC) hata, NULL satırına gelindiğinde oluşur
-                while ($page['has_more']) {
-                    $page = $table()->cursor_paginate(1, $page['next_cursor'], 'category', 'DESC', 'id');
-                }
-                if ($i < 7) {
-                    $this->fail("Çağrı {$i} hata vermedi");
-                }
-            } catch (\Throwable $e) {
+                $call();
+                $this->fail("Çağrı {$i} hata vermedi");
+            } catch (\LogicException | \InvalidArgumentException $e) {
                 $this->assertInstanceOf($exception, $e, "Çağrı {$i}: " . $e->getMessage());
             }
         }
+    }
+
+    public function test_cursor_paginate_rejects_null_sort_value(): void
+    {
+        // Lamba'nın category değeri NULL; ilk sorgu dört satırı da okur
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('NULL');
+        $this->db->table('p_products')->cursor_paginate(3, null, 'category', 'ASC', 'id');
+    }
+
+    public function test_cursor_paginate_gives_index_range_bound_with_tiebreaker(): void
+    {
+        $sql = [];
+        $this->db->on_query(function ($event) use (&$sql): void {
+            $sql[] = $event->sql;
+        });
+        foreach (['ASC' => '>=', 'DESC' => '<='] as $direction => $bound) {
+            $first = $this->db->table('p_products')->cursor_paginate(1, null, 'price', $direction, 'id');
+            $this->db->table('p_products')->cursor_paginate(1, $first['next_cursor'], 'price', $direction, 'id');
+            // En dıştaki koşul OR olursa indeks aralığı kullanılamaz, derin sayfalar tarama yapar
+            $this->assertMatchesRegularExpression('/price\W*\s' . $bound . '\s/', (string) end($sql));
+        }
+    }
+
+    public function test_cursor_paginate_never_returns_a_cursor_it_would_reject(): void
+    {
+        $long = str_repeat('ş', 40);
+        $this->db->table('p_products')->where('sku', '=', 'A1')->update(['name' => $long]);
+        $first = $this->db->table('p_products')->cursor_paginate(3, null, 'name', 'ASC', 'id');
+        $this->assertNotNull($first['next_cursor']);
+        $this->assertCount(1, $this->db->table('p_products')->cursor_paginate(3, $first['next_cursor'], 'name', 'ASC', 'id')['data']);
+
+        $this->create_table('p_long_keys', ['code TEXT NOT NULL']);
+        $this->db->table('p_long_keys')->insert_many([['code' => str_repeat('a', 4000)], ['code' => str_repeat('b', 4000)]]);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('uzun');
+        $this->db->table('p_long_keys')->cursor_paginate(1, null, 'code');
     }
 }
