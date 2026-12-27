@@ -102,6 +102,42 @@ class StreamingPortableTest extends PortableTestCase
         $this->assertSame([10, 10, 5], $chunks);
     }
 
+    /**
+     * Her parçadan sonra zorla GC çalıştırmak büyük uygulamalarda akışı yavaşlatır; döngü toplayıcıyı
+     * PHP'ye (ve bellek eşiğinde check_memory_status()'a) bırakır.
+     */
+    public function test_paged_streaming_does_not_force_gc_between_pages(): void
+    {
+        Config::set('default_chunk_size', 10);
+        Config::set('auto_adjust_chunk_size', false);
+        $readers = [
+            'get_yield' => fn () => $this->db->get_yield('SELECT id FROM p_events ORDER BY id', [], unbuffered: false),
+            'get_chunk' => fn () => $this->db->get_chunk('SELECT id FROM p_events ORDER BY id', [], 10),
+        ];
+
+        try {
+            foreach ($readers as $name => $reader) {
+                gc_collect_cycles();
+                $probe = null;
+                $alive = [];
+                foreach ($reader() as $item) {
+                    if ($probe === null) {
+                        $garbage = new \stdClass();
+                        $garbage->self = $garbage;
+                        $probe = \WeakReference::create($garbage);
+                        unset($garbage);
+                    }
+                    $alive[] = $probe->get() !== null;
+                }
+
+                $this->assertNotContains(false, $alive, "$name parçalar arasında GC çalıştırdı");
+            }
+        } finally {
+            Config::set('default_chunk_size', null);
+            Config::set('auto_adjust_chunk_size', null);
+        }
+    }
+
     public function test_chunk_by_id_visits_every_row(): void
     {
         $seen = [];

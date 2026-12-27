@@ -93,10 +93,9 @@ trait StreamingTrait
                     break;
                 }
 
-                $offset += $chunk_size;
                 // Query cache'e dokunulmaz (önceden her 1000 satırda tüm cache boşaltılıyordu); bellek
-                // eşiğinde check_memory_status() temizler
-                gc_collect_cycles();
+                // eşiğinde check_memory_status() temizler ve GC çalıştırır
+                $offset += $chunk_size;
 
                 // Maksimum limit kontrolü
                 if ($offset >= $this->max_result_set_size()) {
@@ -114,9 +113,6 @@ trait StreamingTrait
                 $stmt->closeCursor();
             }
             $stmt = null;
-
-            // Final GC çağrısı
-            gc_collect_cycles();
         }
     }
 
@@ -359,59 +355,50 @@ trait StreamingTrait
         MemoryMonitor::set_chunk_size($chunk_size !== null && $chunk_size > 0
             ? $chunk_size
             : (int) Config::get('default_chunk_size', Config::default_chunk_size));
-        $total_rows = 0;
 
-        try {
-            // Chunk size sabit belirtilmişse auto-adjust'u devre dışı bırak
-            $use_auto_adjust = ($chunk_size === null);
+        // Chunk size sabit belirtilmişse auto-adjust'u devre dışı bırak
+        $use_auto_adjust = ($chunk_size === null);
 
-            while (true) {
-                // Memory kontrolü
-                $this->check_memory_status();
+        while (true) {
+            // Memory kontrolü
+            $this->check_memory_status();
 
-                // Chunk size sabit belirtilmemişse auto-adjust kullan
-                if ($use_auto_adjust) {
-                    MemoryMonitor::set_chunk_size($this->adjust_chunk_size());
-                }
-
-                // Chunk sorgusu oluştur
-                $current_chunk_size = MemoryMonitor::chunk_size();
-                $chunk_query = self::paged_query($query, $current_chunk_size, $offset);
-
-                $stmt = $this->execute_query($chunk_query, $params);
-                if ($stmt === false) {
-                    return;
-                }
-                $results = $stmt->fetchAll(PDO::FETCH_OBJ);
-                $stmt->closeCursor();
-
-                // Sonuç yoksa döngüyü bitir
-                if (empty($results)) {
-                    break;
-                }
-
-                // Sonuçları yield et
-                yield $results;
-
-                // Sayaçları güncelle
-                $total_rows += count($results);
-                $offset += $current_chunk_size;
-
-                // Maksimum limit kontrolü
-                if ($offset >= $this->max_result_set_size()) {
-                    throw new \RuntimeException(
-                        sprintf(
-                            'Maksimum sonuç kümesi boyutu aşıldı! (Limit: %d)',
-                            $this->max_result_set_size()
-                        )
-                    );
-                }
-
-                // Query cache'e dokunulmaz; bellek eşiğinde check_memory_status() temizler
-                gc_collect_cycles();
+            // Chunk size sabit belirtilmemişse auto-adjust kullan
+            if ($use_auto_adjust) {
+                MemoryMonitor::set_chunk_size($this->adjust_chunk_size());
             }
-        } finally {
-            gc_collect_cycles();
+
+            // Chunk sorgusu oluştur
+            $current_chunk_size = MemoryMonitor::chunk_size();
+            $chunk_query = self::paged_query($query, $current_chunk_size, $offset);
+
+            $stmt = $this->execute_query($chunk_query, $params);
+            if ($stmt === false) {
+                return;
+            }
+            $results = $stmt->fetchAll(PDO::FETCH_OBJ);
+            $stmt->closeCursor();
+
+            // Sonuç yoksa döngüyü bitir
+            if (empty($results)) {
+                break;
+            }
+
+            // Sonuçları yield et
+            yield $results;
+
+            // Sayaçları güncelle
+            $offset += $current_chunk_size;
+
+            // Maksimum limit kontrolü
+            if ($offset >= $this->max_result_set_size()) {
+                throw new \RuntimeException(
+                    sprintf(
+                        'Maksimum sonuç kümesi boyutu aşıldı! (Limit: %d)',
+                        $this->max_result_set_size()
+                    )
+                );
+            }
         }
     }
 
