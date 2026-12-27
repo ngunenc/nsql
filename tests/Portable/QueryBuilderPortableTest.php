@@ -152,6 +152,10 @@ class QueryBuilderPortableTest extends PortableTestCase
 
     public function test_exists_respects_having_on_select_alias(): void
     {
+        if (self::driver() === 'pgsql') {
+            $this->markTestSkipped('PostgreSQL HAVING içinde select takma adını desteklemez');
+        }
+
         $grouped = fn (int $min) => $this->db->table('p_orders')
             ->select('product_id', 'SUM(qty) AS total')
             ->group_by('product_id')
