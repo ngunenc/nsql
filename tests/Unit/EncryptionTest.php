@@ -140,9 +140,7 @@ class EncryptionTest extends TestCase
         $b->decrypt($a->encrypt('veri'));
     }
 
-    /**
-     * @dataProvider malformed_provider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('malformed_provider')]
     public function test_malformed_input_is_rejected(string $payload): void
     {
         $this->expectException(\RuntimeException::class);

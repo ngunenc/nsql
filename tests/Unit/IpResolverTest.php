@@ -149,9 +149,7 @@ class IpResolverTest extends TestCase
         $this->assertSame('unknown', (new IpResolver([], ['REMOTE_ADDR' => 'garbage']))->client_ip());
     }
 
-    /**
-     * @dataProvider range_provider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('range_provider')]
     public function test_ip_in_range(string $ip, string $range, bool $expected): void
     {
         $this->assertSame($expected, IpResolver::ip_in_range($ip, $range));
