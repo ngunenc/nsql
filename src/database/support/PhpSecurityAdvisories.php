@@ -1,6 +1,6 @@
 <?php
 
-namespace nsql\security;
+namespace nsql\database\support;
 
 /**
  * Çalışan PHP sürümünü bilinen PHP çekirdek açıklarına karşı denetler.
@@ -90,3 +90,6 @@ final class PhpSecurityAdvisories
         return preg_match('/^\d+\.\d+(?:\.\d+)?/', $version, $m) === 1 ? $m[0] : '0.0.0';
     }
 }
+
+// Eski ad için takma ad (4.0'da kaldırılacak).
+class_alias(PhpSecurityAdvisories::class, 'nsql\security\PhpSecurityAdvisories');

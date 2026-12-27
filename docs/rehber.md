@@ -46,7 +46,7 @@ TRUSTED_PROXIES=*
 `X-Forwarded-For` zinciri sağdan sola okunur; güvenilir proxy olmayan ilk adres istemci IP'sidir, bu yüzden istemcinin zincirin başına eklediği sahte adresler sonucu etkilemez.
 
 ```php
-use nsql\security\IpResolver;
+use nsql\database\support\IpResolver;
 
 $resolver = new IpResolver(['10.0.0.0/8'], $_SERVER);
 $ip = $resolver->client_ip();

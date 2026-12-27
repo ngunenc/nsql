@@ -114,7 +114,7 @@ class Logger
         ];
 
         // IP, user agent gibi ek bilgiler (eğer mevcutsa)
-        $client_ip = \nsql\security\SecurityManager::get_client_ip();
+        $client_ip = \nsql\database\support\IpResolver::from_config()->client_ip();
         if ($client_ip !== 'unknown') {
             $log_entry['ip_address'] = $client_ip;
         }

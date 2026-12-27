@@ -2,6 +2,7 @@
 
 namespace nsql\security;
 
+use nsql\database\support\IpResolver;
 use nsql\database\Config;
 use RuntimeException;
 

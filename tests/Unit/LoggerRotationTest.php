@@ -74,6 +74,22 @@ class LoggerRotationTest extends TestCase
         $this->assertCount(1, $this->rotated_files());
     }
 
+    public function test_entry_ip_honours_trusted_proxy_settings(): void
+    {
+        $server = $_SERVER;
+        $_SERVER['REMOTE_ADDR'] = '10.0.0.5';
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.9';
+        Config::set('TRUSTED_PROXIES', '10.0.0.5');
+        try {
+            (new Logger($this->file, Logger::DEBUG))->info('proxy');
+        } finally {
+            Config::set('TRUSTED_PROXIES', null);
+            $_SERVER = $server;
+        }
+
+        $this->assertStringContainsString('198.51.100.9', (string) file_get_contents($this->file));
+    }
+
     public function test_fresh_file_is_not_rotated(): void
     {
         $this->write_entry(60, true);

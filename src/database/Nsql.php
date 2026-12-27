@@ -203,7 +203,7 @@ class Nsql
         if (
             $driver_name === 'pgsql'
             && ! empty($this->options[\PDO::ATTR_EMULATE_PREPARES])
-            && ! \nsql\security\PhpSecurityAdvisories::pdo_pgsql_quote_fixed()
+            && ! \nsql\database\support\PhpSecurityAdvisories::pdo_pgsql_quote_fixed()
         ) {
             // CVE-2025-14180: geçersiz bayt dizisi içeren parametre süreci çökertir (DoS)
             $this->log_error(

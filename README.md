@@ -46,7 +46,7 @@
 >
 > **PHP 8.1** Aralık 2025'ten beri güvenlik yaması almıyor ve bu açıkların düzeltmesi yok; nsql v2.6.0 ile 8.1 desteği bırakıldı. 8.1'de kalmak zorundaysanız `^2.5.3` kullanın.
 >
-> Çalışan sürümü denetlemek için `HealthCheck::check()` çıktısındaki `checks.php` alanına veya `\nsql\security\PhpSecurityAdvisories::status()` metoduna bakın. Debian / Ubuntu / RHEL paketleri yamayı sürüm numarasını değiştirmeden geri taşıyabilir; bu durumda `outdated` sonucu yanlış alarmdır, dağıtımın güvenlik duyurusunu kontrol edin.
+> Çalışan sürümü denetlemek için `HealthCheck::check()` çıktısındaki `checks.php` alanına veya `\nsql\database\support\PhpSecurityAdvisories::status()` metoduna bakın. Debian / Ubuntu / RHEL paketleri yamayı sürüm numarasını değiştirmeden geri taşıyabilir; bu durumda `outdated` sonucu yanlış alarmdır, dağıtımın güvenlik duyurusunu kontrol edin.
 
 ### Composer ile Kurulum
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace nsql\security;
+namespace nsql\database\support;
 
 use nsql\database\Config;
 
@@ -221,3 +221,6 @@ final class IpResolver
         return self::is_valid_ip($value) ? $value : null;
     }
 }
+
+// Eski ad için takma ad (4.0'da kaldırılacak).
+class_alias(IpResolver::class, 'nsql\security\IpResolver');

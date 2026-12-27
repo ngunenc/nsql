@@ -11,6 +11,8 @@ spl_autoload_register(static function (string $class): void {
         'nsql\\database\\security\\queryanalyzer' => 'nsql\\database\\sql\\QueryAnalyzer',
         'nsql\\database\\security\\sensitivedatafilter' => 'nsql\\database\\sql\\SensitiveDataFilter',
         'nsql\\database\\security\\sqltext' => 'nsql\\database\\sql\\SqlText',
+        'nsql\\security\\ipresolver' => 'nsql\\database\\support\\IpResolver',
+        'nsql\\security\\phpsecurityadvisories' => 'nsql\\database\\support\\PhpSecurityAdvisories',
     ];
 
     $new = $moved[strtolower($class)] ?? null;

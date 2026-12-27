@@ -7,7 +7,7 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 /**
- * `nsql\database\security` → `nsql\database\sql`: eski adlar takma ad olarak kalır.
+ * Taşınan sınıfların eski adları takma ad olarak kalır.
  * Her test ayrı süreçte çalışır; aksi halde daha önce yüklenen takma ad sonucu gizler.
  */
 class MovedSqlClassesTest extends TestCase
@@ -22,7 +22,25 @@ class MovedSqlClassesTest extends TestCase
             $cases[$name] = ["nsql\\database\\security\\{$name}", "nsql\\database\\sql\\{$name}"];
         }
 
+        foreach (['IpResolver', 'PhpSecurityAdvisories'] as $name) {
+            $cases[$name] = ["nsql\\security\\{$name}", "nsql\\database\\support\\{$name}"];
+        }
+
         return $cases;
+    }
+
+    /** `src/security` 4.0'da ayrı pakete çıkacak: çekirdek ona bağlanmamalı. */
+    public function test_core_does_not_reference_the_security_package(): void
+    {
+        $offenders = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/src/database'));
+        foreach ($files as $file) {
+            if ($file->isFile() && preg_match('/nsql\\\\security\\\\/', (string) preg_replace('/^class_alias\(.*$/m', '', (string) file_get_contents($file->getPathname()))) === 1) {
+                $offenders[] = $file->getFilename();
+            }
+        }
+
+        $this->assertSame([], $offenders);
     }
 
     #[DataProvider('moved_classes')]

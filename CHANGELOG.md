@@ -13,6 +13,10 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 - Şema oluşturucu: `table()` içinde `foreign()` ile var olan tabloya yabancı anahtar ekleme; `drop_foreign()` ve `drop_foreign_named()`. SQLite tabloyu yeniden kurar. Yetim satır varsa ekleme reddedilir.
 - `Nsql::insert_get_id()`: `insert()` ile aynı, ama `false` döndürmez; hata her zaman `QueryException`. v4'te `insert()` de böyle davranacak (#74). `Nsql` alt sınıfında aynı adlı bir metod varsa imzası uyumlu olmalıdır.
 
+### Changed
+
+- `IpResolver` ve `PhpSecurityAdvisories` çekirdeğe (`nsql\database\support`) taşındı; eski `nsql\security\…` adları 4.0'a kadar takma ad olarak çalışır. `Logger` artık güvenlik sınıflarına bağlı değil (#110 hazırlığı).
+
 ### Fixed
 
 - SQLite: hata veren bir sorgu, aynı SQL'in sonraki çağrılarını `bad parameter or other API misuse` hatasıyla bozmuyor.

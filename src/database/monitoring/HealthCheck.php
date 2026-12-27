@@ -3,7 +3,7 @@
 namespace nsql\database\monitoring;
 
 use nsql\database\Nsql;
-use nsql\security\PhpSecurityAdvisories;
+use nsql\database\support\PhpSecurityAdvisories;
 use Psr\Log\LoggerInterface;
 
 /**
