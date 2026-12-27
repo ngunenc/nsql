@@ -46,7 +46,6 @@ return [
     'nsql\\database\\traits\\cache_trait' => \nsql\database\traits\CacheTrait::class,
     'nsql\\database\\traits\\connection_trait' => \nsql\database\traits\ConnectionTrait::class,
     'nsql\\database\\traits\\debug_trait' => \nsql\database\traits\DebugTrait::class,
-    'nsql\\database\\traits\\error_handling_trait' => \nsql\database\traits\ErrorHandlingTrait::class,
     'nsql\\database\\traits\\error_model_trait' => \nsql\database\traits\ErrorModelTrait::class,
     'nsql\\database\\traits\\log_path_trait' => \nsql\database\traits\LogPathTrait::class,
     'nsql\\database\\traits\\query_analyzer_trait' => \nsql\database\traits\QueryAnalyzerTrait::class,

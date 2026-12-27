@@ -103,19 +103,6 @@ class SecurityManager
     }
 
     /**
-     * SQL parametreleri için doğrulama (mutasyon yok). Array/objeleri reddeder.
-     * Strict mode açık ise şüpheli içerikte istisna atar, değilse audit log'a yazar.
-     *
-     * @deprecated 2.8.0 Adı yanıltıcıdır: parametreleri temizlemez, olduğu gibi döndürür. SQL injection
-     *             koruması için bağlı parametre (`?` / `:ad`) kullanın; yalnızca denetim gerekiyorsa
-     *             `validate_sql_params()` çağırın. 3.0'da kaldırılacak.
-     */
-    public static function sanitize_sql_params(array $params): array
-    {
-        return self::validate_sql_params($params);
-    }
-
-    /**
      * Girdiyi Validator kurallarıyla doğrular
      */
     public static function validate_input(mixed $value, array $rules): bool
@@ -129,45 +116,6 @@ class SecurityManager
     public static function validate_inputs(array $data, array $rules): array
     {
         return \nsql\database\validation\Validator::validate_many($data, $rules);
-    }
-
-    /**
-     * Güvenli SQL sorgusu oluşturur (değiştirmez). Tehlikeli kalıpları tespit eder.
-     * Strict mode açık: istisna; kapalı: audit log ve devam.
-     *
-     * @deprecated 2.8.0 Adı yanıltıcıdır: sorguyu güvenli hale getirmez, yalnızca birkaç kalıbı arar ve
-     *             sorguyu değiştirmeden döndürür (`$params` kullanılmaz). SQL injection koruması için
-     *             bağlı parametre (`?` / `:ad`) ve QueryBuilder kullanın. 3.0'da kaldırılacak.
-     */
-    public static function prepare_safe_query(string $query, array $params): string
-    {
-        $dangerous_patterns = [
-            '/\bUNION\b/i',
-            '/\bLOAD_FILE\b/i',
-            '/\bINTO\s+OUTFILE\b/i',
-            '/\bINTO\s+DUMPFILE\b/i',
-            '/;\s*\w+/i', // Çoklu sorgular
-        ];
-
-        $matched = false;
-        foreach ($dangerous_patterns as $pattern) {
-            if (preg_match($pattern, $query)) {
-                $matched = true;
-
-                break;
-            }
-        }
-
-        if ($matched) {
-            if (Config::get('security_strict_mode', false)) {
-                throw new \InvalidArgumentException('Tehlikeli SQL kalıbı tespit edildi.');
-            }
-            self::log_event('sql_pattern_warning', 'Tehlikeli SQL kalıbı tespit edildi', [
-                'query' => SensitiveDataFilter::mask_sql_for_audit($query),
-            ]);
-        }
-
-        return $query;
     }
 
     /**
@@ -203,70 +151,6 @@ class SecurityManager
     private static function mask_sensitive_data(array $data): array
     {
         return SensitiveDataFilter::mask_array($data);
-    }
-
-    /**
-     * Prepared statement kullanımını teşvik eder.
-     * Strict mode: doğrudan string literal bağlanan kalıplarda istisna; değilse audit log.
-     *
-     * @deprecated 2.9.0 Regex tabanlı kontrol güvence vermez; bağlı parametre kullanın. 3.0'da kaldırılacak.
-     */
-    public static function enforce_prepared_statement(string $sql): void
-    {
-        $patterns = [
-            '/VALUES\s*\(\s*[\'\"][^\'\"]*[\'\"]\s*\)/i',  // VALUES ('value')
-            '/SET\s+\w+\s*=\s*[\'\"][^\'\"]*[\'\"]/i',      // SET column = 'value'
-            '/WHERE\s+\w+\s*=\s*[\'\"][^\'\"]*[\'\"]/i',    // WHERE column = 'value'
-        ];
-
-        foreach ($patterns as $pattern) {
-            if (preg_match($pattern, $sql)) {
-                if (Config::get('security_strict_mode', false)) {
-                    throw new \InvalidArgumentException('Doğrudan değer kullanımı tespit edildi. Prepared statements kullanın.');
-                }
-                self::log_event('prepared_stmt_warning', 'Doğrudan değer kullanımı tespit edildi', [
-                    'sql' => SensitiveDataFilter::mask_sql_for_audit($sql),
-                ]);
-
-                break;
-            }
-        }
-    }
-
-    /**
-     * SQL enjeksiyon kontrolü
-     * Strict mode: istisna; değilse audit log.
-     *
-     * @deprecated 2.9.0 Regex tabanlı kontrol güvence vermez; bağlı parametre kullanın. 3.0'da kaldırılacak.
-     */
-    public static function check_query_security(string $sql): void
-    {
-        $dangerous_patterns = [
-            '/;\s*DROP/i',
-            '/;\s*DELETE/i',
-            '/;\s*UPDATE/i',
-            '/;\s*INSERT/i',
-            '/UNION\s+ALL/i',
-            '/UNION\s+SELECT/i',
-        ];
-
-        $matched = false;
-        foreach ($dangerous_patterns as $pattern) {
-            if (preg_match($pattern, $sql)) {
-                $matched = true;
-
-                break;
-            }
-        }
-
-        if ($matched) {
-            if (Config::get('security_strict_mode', false)) {
-                throw new \RuntimeException('Potansiyel SQL Enjeksiyon tespit edildi!');
-            }
-            self::log_event('sql_injection_warning', 'Potansiyel SQL Enjeksiyon tespit edildi', [
-                'sql' => SensitiveDataFilter::mask_sql_for_audit($sql),
-            ]);
-        }
     }
 
     /**

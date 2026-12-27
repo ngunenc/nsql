@@ -316,25 +316,4 @@ class SecurityHardeningTest extends TestCase
         $this->expectExceptionCode(ErrorCodes::CONFIGURATION_ERROR);
         new Nsql(host: '127.0.0.1', db: 'app', user: 'root', pass: '', driver: 'mysql');
     }
-
-    // --- D-sec: yanıltıcı adlı yardımcılar kullanımdan kaldırıldı olarak işaretli ---
-
-    #[DataProvider('deprecated_helpers')]
-    public function test_misleading_sql_helpers_are_marked_deprecated(string $method): void
-    {
-        $doc = (string) (new \ReflectionMethod(SecurityManager::class, $method))->getDocComment();
-
-        $this->assertStringContainsString('@deprecated', $doc);
-    }
-
-    /**
-     * @return array<string, array{string}>
-     */
-    public static function deprecated_helpers(): array
-    {
-        return [
-            'sanitize_sql_params' => ['sanitize_sql_params'],
-            'prepare_safe_query' => ['prepare_safe_query'],
-        ];
-    }
 }

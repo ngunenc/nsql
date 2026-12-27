@@ -6,6 +6,9 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+### Removed (geriye uyumsuz)
+- `ErrorHandlingTrait`, transaction takma adları, `SecurityManager` regex SQL kontrolleri ve `sanitize_sql_params()`. Karşılıkları: [UPGRADE.md](UPGRADE.md).
+
 ## [2.9.0] - 2026-12-27
 
 ### Dikkat: davranış değişiklikleri

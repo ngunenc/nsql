@@ -9,7 +9,7 @@ class TransactionIntegrationTest extends DatabaseTestCase
 {
     public function testTransaction()
     {
-        $this->db->begin_transaction();
+        $this->db->begin();
 
         $id = $this->db->insert(
             "INSERT INTO test_table (name) VALUES (:name)",
@@ -21,7 +21,7 @@ class TransactionIntegrationTest extends DatabaseTestCase
         $insertId = $this->db->insert_id();
         $this->assertEquals($id, $insertId);
 
-        $this->db->rollback_transaction();
+        $this->db->rollback();
 
         $row = $this->db->get_row(
             "SELECT * FROM test_table WHERE id = :id",
@@ -77,7 +77,7 @@ class TransactionIntegrationTest extends DatabaseTestCase
 
     public function testCommitTransaction()
     {
-        $this->db->begin_transaction();
+        $this->db->begin();
 
         $id = $this->db->insert(
             "INSERT INTO test_table (name) VALUES (:name)",
@@ -85,7 +85,7 @@ class TransactionIntegrationTest extends DatabaseTestCase
         );
         $this->assertTrue($id > 0);
 
-        $this->db->commit_transaction();
+        $this->db->commit();
 
         // Commit sonrası kaydın var olduğunu kontrol et
         $row = $this->db->get_row(
@@ -98,7 +98,7 @@ class TransactionIntegrationTest extends DatabaseTestCase
 
     public function testTransactionWithMultipleOperations()
     {
-        $this->db->begin_transaction();
+        $this->db->begin();
 
         try {
             // Birden fazla işlem
@@ -117,7 +117,7 @@ class TransactionIntegrationTest extends DatabaseTestCase
                 ['name' => 'Transaction Multi 1 Updated', 'id' => $id1]
             );
 
-            $this->db->commit_transaction();
+            $this->db->commit();
 
             // Tüm işlemlerin başarılı olduğunu kontrol et
             $row1 = $this->db->get_row("SELECT * FROM test_table WHERE id = :id", ['id' => $id1]);
@@ -127,7 +127,7 @@ class TransactionIntegrationTest extends DatabaseTestCase
             $this->assertNotNull($row2);
             $this->assertEquals('Transaction Multi 1 Updated', $row1->name);
         } catch (\Exception $e) {
-            $this->db->rollback_transaction();
+            $this->db->rollback();
             throw $e;
         }
     }

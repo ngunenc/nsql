@@ -59,12 +59,12 @@ $db->rollbackTransaction();
 
 **Yeni Versiyon:**
 ```php
-$db->begin();  // veya begin_transaction()
-$db->commit(); // veya commit_transaction()
-$db->rollback(); // veya rollback_transaction()
+$db->begin();
+$db->commit();
+$db->rollback();
 ```
 
-**Not:** Eski metodlar hala çalışır (alias olarak), ancak yeni kod için `begin()`, `commit()`, `rollback()` kullanılması önerilir.
+**Not:** Eski adlar 3.0'da kaldırıldı; yalnızca `begin()`, `commit()`, `rollback()` vardır.
 
 #### 3. Error Handling
 

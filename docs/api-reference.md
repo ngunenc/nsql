@@ -141,15 +141,12 @@ get_chunk(string $query, array $params = [], ?int $chunk_size = null): Generator
 ```php
 // Transaction başlatma (nested transaction destekler)
 begin(): void
-begin_transaction(): void  // Alias, 3.0'da kaldırılacak
 
 // Transaction commit
 commit(): bool
-commit_transaction(): bool  // Alias, 3.0'da kaldırılacak
 
 // Transaction rollback
 rollback(): bool
-rollback_transaction(): bool  // Alias, 3.0'da kaldırılacak
 // commit()/rollback() sunucuda açık transaction yoksa (DDL implicit commit) exception fırlatmaz.
 
 // Callable ile transaction (v1.8.0+): başarıda commit, exception'da rollback + yeniden fırlatma
@@ -312,7 +309,7 @@ first(): ?object
 
 // Yardımcılar (v1.9.0+)
 count(string $column = '*'): int          // GROUP BY / UNION / LIMIT varsa alt sorgu üzerinden sayar
-sum(string $column): int|float            // satır yoksa 0 (v2.9.0+)
+sum(string $column): int|float            // satır yoksa 0 (v2.9.0+); ondalık sonuç float döner, para için kesin değildir
 avg(string $column): ?float               // satır yoksa null
 min(string $column): mixed                // satır yoksa null; max() de aynı
 max(string $column): mixed
@@ -374,15 +371,9 @@ SecurityManager::validate_csrf_token(mixed $token, bool $consume = false): bool
 
 // SQL parametrelerini doğrulama
 SecurityManager::validate_sql_params(array $params): bool
-
-// @deprecated: sorguyu güvenli hale getirmez, yalnızca birkaç kalıbı arar ve sorguyu aynen döndürür
-SecurityManager::prepare_safe_query(string $sql, array $params): string
-
-// @deprecated: parametreleri temizlemez; validate_sql_params() ile aynıdır
-SecurityManager::sanitize_sql_params(array $params): array
 ```
 
-> `prepare_safe_query()` ve `sanitize_sql_params()` kullanımdan kaldırılmıştır (3.0'da silinecek): adları SQL injection koruması sağladıkları izlenimini verir, oysa girdiyi değiştirmezler. Koruma için bağlı parametre (`?` / `:ad`) ve QueryBuilder kullanın.
+> SQL injection koruması için bağlı parametre (`?` / `:ad`) ve QueryBuilder kullanın.
 
 ### Encryption
 

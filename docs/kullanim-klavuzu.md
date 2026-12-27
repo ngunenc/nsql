@@ -395,7 +395,6 @@ $result = $db->safe_execute(function() use ($db) {
 
 - **ORM `save()` dönüşü:** UPDATE hiçbir satırı etkilemediyse ve satır veritabanında yoksa `save()` `false` döner; INSERT'e düşülmez. Dönüş değerini kontrol edin. Elle atanmış anahtarlı (UUID, doğal anahtar) yeni kayıt eklemek için `ORM_TRACK_EXISTS=true` ya da modelde `protected ?bool $track_exists = true;` kullanın. Ayrıntı: [API Referansı](api-reference.md).
 - **Production kimlik bilgisi denetimi:** bkz. [Yapılandırma](#yapılandırma).
-- **Kullanımdan kaldırılanlar (3.0'da silinecek):** `SecurityManager::sanitize_sql_params()` ve `SecurityManager::prepare_safe_query()` girdiyi değiştirmez; SQL injection koruması için bağlı parametre (`?` / `:ad`) ve QueryBuilder kullanın. `Nsql` alt sınıflarından çağrılabilen `safe_execute_operation()`, `execute_with_retry()` ve `is_recoverable_error()` da kullanımdan kaldırıldı (`safe_execute()` kullanın).
 - **`chunk()` / `chunk_by_id()`:** keyset kolonu NULL olmayan ve benzersiz olmalıdır; NULL anahtarla devam edilmesi gerekirse `InvalidArgumentException` fırlatılır.
 - **QueryBuilder `join()`:** yalnızca karşılaştırma operatörleri (`=`, `<>`, `!=`, `<`, `>`, `<=`, `>=`); başka koşul için closure biçimini kullanın.
 

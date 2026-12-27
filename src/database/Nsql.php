@@ -9,7 +9,6 @@ use nsql\database\traits\{
     CacheTrait,
     ConnectionTrait,
     DebugTrait,
-    ErrorHandlingTrait,
     ErrorModelTrait,
     HotSettingsTrait,
     LogPathTrait,
@@ -58,7 +57,6 @@ class Nsql
     use ConnectionTrait;
     use TransactionTrait;
     use QueryAnalyzerTrait;
-    use ErrorHandlingTrait;
     use ErrorModelTrait;
     use LogPathTrait;
     use QueryExecutionTrait;

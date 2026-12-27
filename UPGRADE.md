@@ -1,5 +1,16 @@
 # Yükseltme Rehberi
 
+## 2.9 → 3.0
+
+Geriye uyumsuz değişiklikler:
+
+| Kaldırılan | Yerine |
+|---|---|
+| `ErrorHandlingTrait` ve `protected` yardımcıları (`safe_execute_operation()`, `execute_with_retry()`, `is_recoverable_error()`, `handle_*_exception()`, `handle_throwable()`, `convert_to_database_exception()`, `collect_error_context()`) | `safe_execute()` |
+| `begin_transaction()` / `commit_transaction()` / `rollback_transaction()` | `begin()` / `commit()` / `rollback()` |
+| `SecurityManager::enforce_prepared_statement()`, `check_query_security()`, `prepare_safe_query()` | bağlı parametre (`?` / `:ad`) ve QueryBuilder |
+| `SecurityManager::sanitize_sql_params()` | `validate_sql_params()` |
+
 ## 2.8 → 2.9
 
 Kod değişikliği gerekmez. Davranış değişiklikleri:
@@ -16,7 +27,7 @@ Kod değişikliği gerekmez. Davranış değişiklikleri:
 |---|---|
 | `ErrorHandlingTrait` yardımcıları | `safe_execute()` |
 | `begin_transaction()` / `commit_transaction()` / `rollback_transaction()` | `begin()` / `commit()` / `rollback()` |
-| `SecurityManager::enforce_prepared_statement()`, `check_query_security()`, `prepare_safe_query()`, `sanitize_query()` | bağlı parametre ve QueryBuilder |
+| `SecurityManager::enforce_prepared_statement()`, `check_query_security()`, `prepare_safe_query()`, `sanitize_sql_params()` | bağlı parametre ve QueryBuilder |
 | `preload_query()`, `warm_cache_for_table()`, `warm_cache_all_tables()` | `register_warm_query()` + `warm_cache()` |
 
 ## 2.8.1 → 2.8.2
