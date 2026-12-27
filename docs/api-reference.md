@@ -507,6 +507,17 @@ $manager->create_seeder(string $name): string
 
 Kilitler oturum düzeyindedir; süreç ölürse veritabanı kilidi bırakır. Transaction içinde çalışamayan migration (ör. PostgreSQL `CREATE INDEX CONCURRENTLY`) `BaseMigration::within_transaction()` metodunu `false` döndürecek şekilde ezer.
 
+### CLI (2.9+)
+
+```bash
+vendor/bin/nsql migrate --dry-run            # uygulanacakları listeler, çalıştırmaz (kayıt tablosu yoksa oluşturulur)
+vendor/bin/nsql migrate:rollback --step=2    # batch yerine son 2 migration'ı geri alır
+vendor/bin/nsql key:generate                 # ENCRYPTION_KEY=... yazar; dosyaya dokunmaz
+vendor/bin/nsql cache:clear                  # redis/memcached query cache'ini geçersiz kılar
+```
+
+Tanınmayan ya da komuta ait olmayan seçenek hata verir (çıkış kodu 1) ve komut çalışmaz. `cache:clear` yalnızca yapılandırılmış veritabanı bağlantısına ait kayıtları geçersiz kılar; `memory` sürücüsünde temizlenecek paylaşılan store yoktur.
+
 ## 🧾 Şema Doğrulama (v2.1.0+)
 
 Beklenen tablo/kolon yapısını PHP ile tanımlayıp canlı veritabanıyla karşılaştırır. Şema oluşturmaz veya değiştirmez; yalnızca farkları raporlar.

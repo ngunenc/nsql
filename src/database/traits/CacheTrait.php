@@ -617,6 +617,14 @@ trait CacheTrait
         }
     }
 
+    /**
+     * Paylaşılan store'a yazılamamış (yeniden denenecek) geçersiz kılma var mı?
+     */
+    public function has_pending_cache_invalidation(): bool
+    {
+        return $this->pending_store_all || $this->pending_store_tables !== [] || $this->pending_store_tags !== [];
+    }
+
     private function in_cache_transaction(): bool
     {
         return $this->get_transaction_level() > 0;

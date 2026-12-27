@@ -3,7 +3,7 @@
 
 /**
  * NSQL CLI Tool
- * 
+ *
  * Migration ve seed işlemleri için komut satırı aracı
  */
 
@@ -24,11 +24,13 @@
     exit(1);
 })();
 
+use nsql\database\cache\QueryCacheStoreFactory;
 use nsql\database\Config;
 use nsql\database\Nsql;
 use nsql\database\MigrationManager;
 use nsql\database\schema\Schema;
 use nsql\database\schema\SchemaValidator;
+use nsql\security\KeyManager;
 
 class nsql_cli
 {
@@ -38,6 +40,15 @@ class nsql_cli
     private ?string $schema_path = null;
     private bool $strict = false;
     private bool $json = false;
+    private bool $dry_run = false;
+    private ?int $step = null;
+
+    /** Komuta özel seçenekler; --path ve --seeds-path her komutta geçerlidir */
+    private const COMMAND_OPTIONS = [
+        'migrate' => ['--dry-run'],
+        'migrate:rollback' => ['--step'],
+        'schema:check' => ['--schema', '--strict', '--json'],
+    ];
 
     private function manager(): MigrationManager
     {
@@ -47,28 +58,23 @@ class nsql_cli
     public function run(array $argv): void
     {
         $args = [];
+        $options = [];
         foreach ($argv as $arg) {
-            if (str_starts_with($arg, '--path=')) {
-                $this->migrations_path = substr($arg, strlen('--path='));
-            } elseif (str_starts_with($arg, '--seeds-path=')) {
-                $this->seeds_path = substr($arg, strlen('--seeds-path='));
-            } elseif (str_starts_with($arg, '--schema=')) {
-                $this->schema_path = substr($arg, strlen('--schema='));
-            } elseif ($arg === '--strict') {
-                $this->strict = true;
-            } elseif ($arg === '--json') {
-                $this->json = true;
+            if (str_starts_with($arg, '--') && $arg !== '--help') {
+                $options[] = $arg;
             } else {
                 $args[] = $arg;
             }
         }
 
-        if (empty($args) || ! isset($args[1])) {
+        // `migrate --help` komutu çalıştırmaz
+        if (! isset($args[1]) || in_array('--help', $args, true) || in_array('-h', $args, true)) {
             $this->show_help();
             return;
         }
 
         $command = $args[1];
+        $this->apply_options($command, $options);
 
         match ($command) {
             'migrate' => $this->migrate(),
@@ -79,34 +85,113 @@ class nsql_cli
             'seed:create' => $this->seed_create($args[2] ?? null),
             'db:status' => $this->db_status(),
             'schema:check' => $this->schema_check(),
-            'help', '--help', '-h' => $this->show_help(),
+            'key:generate' => $this->key_generate(),
+            'cache:clear' => $this->cache_clear(),
+            'help' => $this->show_help(),
             default => $this->error("Bilinmeyen komut: {$command}"),
         };
+    }
+
+    /**
+     * Tanınmayan seçenek hata verir: yazım hatalı bir `--dry-run` yok sayılırsa komut gerçekten çalışır.
+     *
+     * @param list<string> $options
+     */
+    private function apply_options(string $command, array $options): void
+    {
+        $allowed = ['--path', '--seeds-path', ...(self::COMMAND_OPTIONS[$command] ?? [])];
+        $flags = ['--dry-run', '--strict', '--json'];
+
+        foreach ($options as $option) {
+            [$name, $value] = array_pad(explode('=', $option, 2), 2, null);
+            if (! in_array($name, $allowed, true) || in_array($name, $flags, true) !== ($value === null)) {
+                $this->error("Geçersiz seçenek ({$command}): {$option}");
+            }
+
+            match ($name) {
+                '--path' => $this->migrations_path = (string) $value,
+                '--seeds-path' => $this->seeds_path = (string) $value,
+                '--schema' => $this->schema_path = (string) $value,
+                '--strict' => $this->strict = true,
+                '--json' => $this->json = true,
+                '--dry-run' => $this->dry_run = true,
+                '--step' => $this->step = $this->positive_int($option, (string) $value),
+            };
+        }
+    }
+
+    private function positive_int(string $option, string $value): int
+    {
+        if (preg_match('/^[1-9]\d{0,8}$/D', $value) !== 1) {
+            $this->error("Geçersiz seçenek: {$option} (pozitif tamsayı bekleniyor)");
+        }
+
+        return (int) $value;
+    }
+
+    private function key_generate(): void
+    {
+        echo 'ENCRYPTION_KEY=' . KeyManager::generate_key() . "\n";
+        fwrite(STDERR, "Anahtar hiçbir dosyaya yazılmadı; ortam değişkeninize veya .env dosyanıza ekleyin.\n");
+    }
+
+    private function cache_clear(): void
+    {
+        $driver = strtolower(trim((string) Config::get('query_cache_driver', Config::query_cache_driver)));
+        if (in_array($driver, ['', 'memory', 'in_memory'], true)) {
+            echo "Query cache sürücüsü memory: cache yalnızca her PHP sürecinin belleğinde, temizlenecek paylaşılan store yok.\n";
+
+            return;
+        }
+
+        try {
+            if (QueryCacheStoreFactory::from_config(static fn (string $message) => null) === null) {
+                $this->error("Query cache store'a ulaşılamadı (QUERY_CACHE_DRIVER={$driver}).");
+            }
+
+            Config::set('query_cache_enabled', true);
+            $db = new Nsql();
+            $db->invalidate_all_cache();
+            if ($db->has_pending_cache_invalidation()) {
+                $this->error("Paylaşılan query cache temizlenemedi (QUERY_CACHE_DRIVER={$driver}).");
+            }
+        } catch (\Throwable $e) {
+            $this->error('Cache temizleme hatası: ' . $e->getMessage());
+        }
+
+        echo "Query cache temizlendi (bu veritabanı bağlantısının kayıtları).\n";
     }
 
     private function migrate(): void
     {
         echo "Migration'lar çalıştırılıyor...\n";
         try {
+            $this->manager()->set_dry_run($this->dry_run);
             $executed = $this->manager()->migrate();
             if (empty($executed)) {
                 echo "Çalıştırılacak migration yok.\n";
             } else {
-                echo "Başarıyla çalıştırılan migration'lar:\n";
+                echo $this->dry_run
+                    ? "Çalıştırılacak migration'lar (dry-run, uygulanmadı):\n"
+                    : "Başarıyla çalıştırılan migration'lar:\n";
                 foreach ($executed as $migration) {
                     echo "  - {$migration}\n";
                 }
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $this->error("Migration hatası: " . $e->getMessage());
         }
     }
 
     private function rollback(): void
     {
-        echo "Son batch rollback ediliyor...\n";
+        echo $this->step === null
+            ? "Son batch rollback ediliyor...\n"
+            : "Son {$this->step} migration rollback ediliyor...\n";
         try {
-            $rolled_back = $this->manager()->rollback();
+            $rolled_back = $this->step === null
+                ? $this->manager()->rollback()
+                : $this->manager()->rollback_steps($this->step);
             if (empty($rolled_back)) {
                 echo "Rollback edilecek migration yok.\n";
             } else {
@@ -115,7 +200,7 @@ class nsql_cli
                     echo "  - {$migration}\n";
                 }
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $this->error("Rollback hatası: " . $e->getMessage());
         }
     }
@@ -129,14 +214,14 @@ class nsql_cli
             echo "Uygulanan: {$report['applied_count']}\n";
             echo "Bekleyen: {$report['pending_count']}\n";
             echo "Son Batch: {$report['last_batch']}\n\n";
-            
+
             if (! empty($report['pending_migrations'])) {
                 echo "Bekleyen migration'lar:\n";
                 foreach ($report['pending_migrations'] as $migration) {
                     echo "  - {$migration}\n";
                 }
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $this->error("Status hatası: " . $e->getMessage());
         }
     }
@@ -151,7 +236,7 @@ class nsql_cli
         try {
             $path = $this->manager()->create($name);
             echo "Migration oluşturuldu: {$path}\n";
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $this->error("Migration oluşturma hatası: " . $e->getMessage());
         }
     }
@@ -162,7 +247,7 @@ class nsql_cli
         try {
             $this->manager()->seed($class);
             echo "Seed işlemi tamamlandı.\n";
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $this->error("Seed hatası: " . $e->getMessage());
         }
     }
@@ -177,7 +262,7 @@ class nsql_cli
         try {
             $path = $this->manager()->create_seeder($name);
             echo "Seeder oluşturuldu: {$path}\n";
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $this->error("Seeder oluşturma hatası: " . $e->getMessage());
         }
     }
@@ -188,23 +273,23 @@ class nsql_cli
         try {
             $db = new Nsql();
             $stats = $db->get_all_stats();
-            
+
             echo "Cache:\n";
             $cache = $stats['cache'] ?? [];
             echo "  Enabled: " . ($cache['enabled'] ?? false ? 'Yes' : 'No') . "\n";
             echo "  Hit Rate: " . ($cache['hit_rate'] ?? 0) . "%\n";
             echo "  Size: " . ($cache['size'] ?? 0) . "/" . ($cache['limit'] ?? 0) . "\n\n";
-            
+
             echo "Memory:\n";
             $memory = $stats['memory'] ?? [];
             echo "  Current: " . $this->format_bytes($memory['current_usage'] ?? 0) . "\n";
             echo "  Peak: " . $this->format_bytes($memory['peak_usage'] ?? 0) . "\n\n";
-            
+
             echo "Connection Pool:\n";
             $pool = $stats['connection_pool'] ?? [];
             echo "  Active: " . ($pool['active_connections'] ?? 0) . "\n";
             echo "  Total: " . ($pool['total_connections'] ?? 0) . "\n";
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $this->error("Status hatası: " . $e->getMessage());
         }
     }
@@ -260,10 +345,14 @@ class nsql_cli
         echo "  seed:create <ad>     Yeni seeder oluştur\n";
         echo "  db:status            Veritabanı durumunu göster\n";
         echo "  schema:check         Şema tanımını canlı veritabanıyla karşılaştır (fark varsa çıkış kodu 1)\n";
+        echo "  key:generate         Yeni ENCRYPTION_KEY üret (ekrana yazar, dosyaya dokunmaz)\n";
+        echo "  cache:clear          Paylaşılan query cache'i (redis/memcached) geçersiz kıl\n";
         echo "  help                 Bu yardım mesajını göster\n\n";
         echo "Seçenekler:\n";
         echo "  --path=<dizin>        Migration dizini (varsayılan: MIGRATIONS_PATH veya database/migrations)\n";
         echo "  --seeds-path=<dizin>  Seed dizini (varsayılan: SEEDS_PATH veya database/seeds)\n";
+        echo "  --dry-run             migrate: uygulanacakları listele, çalıştırma\n";
+        echo "  --step=<n>            migrate:rollback: batch yerine son n migration'ı geri al\n";
         echo "  --schema=<dosya>      Şema dosyası (varsayılan: SCHEMA_PATH veya database/schema.php)\n";
         echo "  --strict              schema:check: şemada olmayan kolonlar da hata sayılır\n";
         echo "  --json                schema:check: raporu JSON olarak yaz\n";
