@@ -70,7 +70,9 @@ class ReadWriteStickySecondsTest extends TestCase
     private static function age_sticky(Nsql $db, float $seconds): void
     {
         (function () use ($seconds): void {
-            $this->sticky_since = microtime(true) - $seconds;
+            (function () use ($seconds): void {
+                $this->sticky_since = microtime(true) - $seconds;
+            })->call($this->router());
         })->call($db);
     }
 

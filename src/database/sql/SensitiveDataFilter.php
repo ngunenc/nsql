@@ -360,6 +360,25 @@ class SensitiveDataFilter
             $this->sensitive_fields[] = $field;
         }
     }
+
+    /**
+     * Ayar dizisindeki pass / password / pwd değerlerini (iç içe dahil) maskeler.
+     *
+     * @param array<int|string, mixed> $values
+     * @return array<int|string, mixed>
+     */
+    public static function mask_credentials(array $values): array
+    {
+        foreach ($values as $key => $value) {
+            if (is_array($value)) {
+                $values[$key] = self::mask_credentials($value);
+            } elseif (in_array(strtolower((string) $key), ['pass', 'password', 'pwd'], true) && $value !== null) {
+                $values[$key] = self::MASK;
+            }
+        }
+
+        return $values;
+    }
 }
 
 // 2.x namespace'i için takma ad (4.0'da kaldırılacak).

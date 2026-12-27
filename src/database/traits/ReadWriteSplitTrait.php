@@ -6,6 +6,7 @@ use nsql\database\Config;
 use nsql\database\exceptions\ConnectionException;
 use nsql\database\exceptions\QueryException;
 use nsql\database\logging\Logger;
+use nsql\database\routing\ReadWriteRouter;
 use PDOStatement;
 
 /**
@@ -22,18 +23,9 @@ use PDOStatement;
  */
 trait ReadWriteSplitTrait
 {
-    /** Okuma gibi görünen ama primary'de çalışması gereken SELECT fonksiyonları */
-    private static string $primary_only_functions = '/\b(?:GET_LOCK|RELEASE_LOCK|RELEASE_ALL_LOCKS|IS_FREE_LOCK|IS_USED_LOCK'
-        . '|NEXTVAL|SETVAL|LASTVAL|CURRVAL|LAST_INSERT_ID|PG_(?:TRY_)?ADVISORY_\w+|SLEEP|PG_SLEEP)\s*\(/i';
-
-    /** @var array<string, mixed>|null */
-    private ?array $read_config = null;
-    private bool $read_config_resolved = false;
     private ?self $reader = null;
     private bool $is_reader = false;
-    private bool $sticky_primary = false;
-    /** Yazma sonrası sticky modun başladığı an (microtime); null = elle sabitlendi, süresiz */
-    private ?float $sticky_since = null;
+    private ?ReadWriteRouter $router = null;
 
     /**
      * Replica ayarı. Anahtarlar: host (string veya liste; birden fazlaysa rastgele seçilir),
@@ -43,8 +35,7 @@ trait ReadWriteSplitTrait
      */
     public function set_read_replica(?array $config): static
     {
-        $this->read_config = $config;
-        $this->read_config_resolved = true;
+        $this->router()->configure($config);
         $this->drop_reader();
 
         return $this;
@@ -55,8 +46,7 @@ trait ReadWriteSplitTrait
      */
     public function stick_to_primary(bool $enabled = true): static
     {
-        $this->sticky_primary = $enabled;
-        $this->sticky_since = null;
+        $this->router()->pin($enabled);
 
         return $this;
     }
@@ -66,13 +56,17 @@ trait ReadWriteSplitTrait
         return $this->resolve_read_config() !== null;
     }
 
+    private function router(): ReadWriteRouter
+    {
+        return $this->router ??= new ReadWriteRouter();
+    }
+
     private function should_use_reader(string $sql): bool
     {
-        if ($this->sticky_primary && $this->sticky_expired()) {
-            $this->sticky_primary = false;
-            $this->sticky_since = null;
-        }
-        if ($this->is_reader || $this->sticky_primary || $this->get_transaction_level() > 0) {
+        $pinned = $this->router()->prefers_primary(
+            fn (): float => (float) $this->setting('read_write_sticky_seconds', Config::read_write_sticky_seconds)
+        );
+        if ($this->is_reader || $pinned || $this->get_transaction_level() > 0) {
             return false;
         }
         if (! self::is_read_query($sql) || $this->resolve_read_config() === null) {
@@ -84,24 +78,7 @@ trait ReadWriteSplitTrait
 
     private static function is_read_query(string $sql): bool
     {
-        if (! preg_match('/^\s*(SELECT|WITH|SHOW|DESCRIBE|DESC|EXPLAIN)\b/i', $sql, $m)) {
-            return false;
-        }
-        // SELECT ... INTO (OUTFILE, @var, PostgreSQL'de yeni tablo) yan etkilidir; literal'de geçen
-        // "into" da primary'ye gider (güvenli yön)
-        if (preg_match('/\bFOR\s+(UPDATE|SHARE)\b|\bLOCK\s+IN\s+SHARE\s+MODE\b|\bINTO\b/i', $sql)) {
-            return false;
-        }
-
-        // Yan etkili / oturuma bağlı fonksiyonlar: kilit (GET_LOCK, advisory lock), sequence (nextval) ve
-        // bağlantıya özgü değerler (LAST_INSERT_ID, lastval) replica'da yanlış sunucuda çalışır
-        if (preg_match(self::$primary_only_functions, $sql)) {
-            return false;
-        }
-
-        // EXPLAIN ANALYZE yazmayı gerçekten çalıştırır
-        return ! in_array(strtoupper($m[1]), ['WITH', 'EXPLAIN'], true)
-            || ! preg_match('/\b(INSERT|UPDATE|DELETE|MERGE)\b/i', $sql);
+        return ReadWriteRouter::is_read_query($sql);
     }
 
     /**
@@ -113,24 +90,8 @@ trait ReadWriteSplitTrait
             return;
         }
         if ((bool) $this->setting('read_write_sticky', Config::read_write_sticky) && $this->resolve_read_config() !== null) {
-            $this->sticky_primary = true;
-            $this->sticky_since = microtime(true);
+            $this->router()->wrote();
         }
-    }
-
-    /**
-     * READ_WRITE_STICKY_SECONDS > 0 ise son yazmadan bu süre sonra okumalar tekrar replica'ya gider (#90).
-     * 0 (varsayılan): örnek ömrü boyunca primary. stick_to_primary(true) ile elle sabitleme süresizdir.
-     */
-    private function sticky_expired(): bool
-    {
-        if ($this->sticky_since === null) {
-            return false;
-        }
-
-        $seconds = (float) $this->setting('read_write_sticky_seconds', Config::read_write_sticky_seconds);
-
-        return $seconds > 0 && microtime(true) - $this->sticky_since >= $seconds;
     }
 
     /**
@@ -196,8 +157,7 @@ trait ReadWriteSplitTrait
             Logger::WARNING
         );
         $this->drop_reader();
-        $this->read_config = null;
-        $this->read_config_resolved = true;
+        $this->router()->disable();
 
         return $this->bypass_statement_cache
             ? $this->execute_query_uncached($sql, $params, $fetch_mode, ...$fetch_mode_args)
@@ -242,7 +202,7 @@ trait ReadWriteSplitTrait
             );
         } catch (\Throwable $e) {
             $this->log_error('Okuma replica\'sına bağlanılamadı; sorgular primary\'de çalışıyor: ' . $e->getMessage(), [], Logger::WARNING);
-            $this->read_config = null;
+            $this->router()->disable();
 
             return null;
         }
@@ -262,30 +222,8 @@ trait ReadWriteSplitTrait
         if ($this->is_reader) {
             return null;
         }
-        if ($this->read_config_resolved) {
-            return $this->read_config;
-        }
-        $this->read_config_resolved = true;
 
-        if (! (bool) Config::get('read_write_split', false)) {
-            return null;
-        }
-
-        $hosts = array_values(array_filter(array_map('trim', explode(',', (string) Config::get('db_read_host', '')))));
-        if ($hosts === []) {
-            $this->log_error('READ_WRITE_SPLIT=true ama DB_READ_HOST tanımlı değil; okuma/yazma ayrımı kapalı.', [], Logger::WARNING);
-
-            return null;
-        }
-
-        $config = ['host' => $hosts];
-        foreach (['port' => 'db_read_port', 'user' => 'db_read_user', 'pass' => 'db_read_pass', 'db' => 'db_read_name'] as $key => $config_key) {
-            if (Config::has($config_key)) {
-                $config[$key] = Config::get($config_key);
-            }
-        }
-
-        return $this->read_config = $config;
+        return $this->router()->config(fn (string $message) => $this->log_error($message, [], Logger::WARNING));
     }
 
     private function drop_reader(): void

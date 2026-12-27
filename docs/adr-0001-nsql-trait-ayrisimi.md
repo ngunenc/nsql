@@ -1,6 +1,6 @@
 # ADR-0001: `Nsql` trait'lerinin ayrı sınıflara bölünmesi (yol haritası)
 
-- **Durum:** Öneri (uygulanmadı). Hedef sürüm: 3.0.
+- **Durum:** Kısmen uygulandı (3.0.0): 1, 2 ve 4. adımın `ReadWriteRouter` kısmı. 3. adım ve `Streamer` uygulanmadı (bkz. "Uygulama notu").
 - **Tarih:** 2026-11-10
 - **Kapsam:** `src/database/Nsql.php` ve `src/database/traits/`
 

@@ -212,6 +212,9 @@ class Nsql
      */
     public function __clone()
     {
+        if ($this->router !== null) {
+            $this->router = clone $this->router;
+        }
         if ($this->statements !== null) {
             $this->statements = clone $this->statements;
         }
@@ -377,30 +380,13 @@ class Nsql
         if (is_string($info['dsn'] ?? null)) {
             $info['dsn'] = preg_replace('/\b(password|pwd)=[^;]*/i', '$1=' . $mask, $info['dsn']);
         }
-        foreach (['connection_args', 'dsn_params', 'read_config'] as $property) {
+        foreach (['connection_args', 'dsn_params'] as $property) {
             if (is_array($info[$property] ?? null)) {
-                $info[$property] = self::mask_credentials($info[$property]);
+                $info[$property] = \nsql\database\sql\SensitiveDataFilter::mask_credentials($info[$property]);
             }
         }
 
         return $info;
-    }
-
-    /**
-     * @param array<int|string, mixed> $values
-     * @return array<int|string, mixed>
-     */
-    private static function mask_credentials(array $values): array
-    {
-        foreach ($values as $key => $value) {
-            if (is_array($value)) {
-                $values[$key] = self::mask_credentials($value);
-            } elseif (in_array(strtolower((string) $key), ['pass', 'password', 'pwd'], true) && $value !== null) {
-                $values[$key] = \nsql\database\sql\SensitiveDataFilter::MASK;
-            }
-        }
-
-        return $values;
     }
 
     public function __destruct()
