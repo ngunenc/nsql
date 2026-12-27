@@ -180,6 +180,20 @@ class QueryCacheInternalsTest extends TestCase
         $this->assertSame(0, $cache->internals()['tables']);
     }
 
+    public function test_shortest_ttl_wins_for_multi_table_entries(): void
+    {
+        $cache = $this->cache(100, 3600);
+        $cache->set_table_ttl('users', 100);
+        $cache->set_table_ttl('orders', 10);
+        $cache->put('a', 1, ['users', 'orders']);
+        $cache->put('b', 2, ['logs', 'orders']);
+        $cache->backdate('a', 30);
+        $cache->backdate('b', 30);
+
+        $this->assertNull($cache->get('a'));
+        $this->assertNull($cache->get('b'));
+    }
+
     public function test_unknown_tables_are_not_cached(): void
     {
         $cache = $this->cache();

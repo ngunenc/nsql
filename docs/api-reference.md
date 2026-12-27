@@ -459,6 +459,10 @@ $logger->log_security_event(string $event_type, string $description, array $cont
 $logger->log_sql_injection_attempt(string $query, array $params = [], string $error = ''): void
 ```
 
+### Validator: tamsayı kuralları (v2.9.0+)
+
+`Validator::validate($value, ['integer' => true])` tamsayı değerini ya da tamsayı metnini (`42`, `"-5"`) kabul eder. `['type' => 'integer']` ise yalnızca PHP `int` türünü kabul eder.
+
 ## 📦 Migration Manager
 
 Veritabanı migration'larını yönetme.

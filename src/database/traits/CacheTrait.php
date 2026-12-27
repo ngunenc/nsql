@@ -427,18 +427,16 @@ trait CacheTrait
     }
 
     /**
-     * Kayıt TTL'i: ilk eşleşen tablo TTL override'ı, yoksa QUERY_CACHE_TIMEOUT.
+     * Kayıt TTL'i: tabloların en kısa TTL'i (override'ı olmayan tablo için QUERY_CACHE_TIMEOUT).
      */
     private function cache_ttl_for(array $tables): int
     {
+        $ttls = [];
         foreach ($tables as $table) {
-            $table = strtolower(trim($table));
-            if (isset($this->table_ttl_overrides[$table])) {
-                return $this->table_ttl_overrides[$table];
-            }
+            $ttls[] = $this->table_ttl_overrides[strtolower(trim($table))] ?? $this->query_cache_timeout;
         }
 
-        return $this->query_cache_timeout;
+        return $ttls === [] ? $this->query_cache_timeout : min($ttls);
     }
 
     private function load_cache_config(): void

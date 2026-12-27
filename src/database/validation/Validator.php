@@ -248,7 +248,7 @@ class Validator
      */
     private static function validate_integer(mixed $value): bool
     {
-        return is_int($value) || (is_string($value) && ctype_digit($value));
+        return is_int($value) || (is_string($value) && preg_match('/^-?\d+$/D', $value) === 1);
     }
 
     /**

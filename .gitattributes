@@ -14,23 +14,16 @@
 /.php-cs-fixer.cache export-ignore
 /phpstan.neon export-ignore
 /phpstan-baseline.neon export-ignore
+/phpcs.xml.dist export-ignore
+/CONTRIBUTING.md export-ignore
 
 # Dokümantasyon
 /docs export-ignore
-/README.md export-ignore
 /CHANGELOG.md export-ignore
-/INSTALLATION.md export-ignore
-/TROUBLESHOOTING.md export-ignore
-/GELISTIRME_PLANI.md export-ignore
-/PROJE_ANALIZ_RAPORU.md export-ignore
-/PROJE_GUNCEL_ANALIZ_RAPORU.md export-ignore
-/PROJE_TEST_RAPORU.md export-ignore
-/PACKAGIST_YAYINLAMA_REHBERI.md export-ignore
 
 # Geliştirme dosyaları
 /.github export-ignore
 /.cursor export-ignore
-/.env.example export-ignore
 /.env.testing export-ignore
 
 # Docker dosyaları (production'da gerekli değil)

@@ -42,7 +42,7 @@
 		"squizlabs/php_codesniffer": "^4.0"
 	},
 	"scripts": {
-		"test": "phpunit -c phpunit.xml || phpunit",
+		"test": "phpunit -c phpunit.xml",
 		"test:cache": [
 			"@putenv NSQL_TEST_QUERY_CACHE=1",
 			"@php vendor/bin/phpunit -c phpunit.xml --testsuite integration,portable"
@@ -85,12 +85,10 @@
 			"/phpcs.xml.dist",
 			"/.php-cs-fixer.php",
 			"/.php-cs-fixer.cache",
-			"/README.md",
 			"/CHANGELOG.md",
 			"/CONTRIBUTING.md",
 			"/examples",
 			"/.cursor",
-			"/.env.example",
 			"/.env.testing",
 			"/Dockerfile",
 			"/docker-compose.yml",

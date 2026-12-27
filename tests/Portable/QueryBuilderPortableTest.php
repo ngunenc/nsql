@@ -283,6 +283,9 @@ class QueryBuilderPortableTest extends PortableTestCase
 
         [$sql] = $this->db->table('p_products')->where_in('id', [1, 2])->compile();
         $this->assertStringContainsString('IN (?, ?)', $sql);
+        if (function_exists('xdebug_info') && xdebug_info('mode') !== []) {
+            return; // Xdebug süreyi katlar; sınır yalnızca onsuz anlamlı
+        }
         $this->assertLessThan(2000, $elapsed_ms, 'Geniş sınır: yalnızca karesel davranışı yakalar');
     }
 

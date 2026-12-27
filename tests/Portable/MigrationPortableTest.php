@@ -36,6 +36,19 @@ class MigrationPortableTest extends PortableTestCase
         parent::tearDown();
     }
 
+    public function test_get_status_returns_latest_record(): void
+    {
+        $this->assertNull($this->manager()->get_status('x.php'));
+        foreach (['failed', 'completed'] as $batch => $status) {
+            $this->db->insert(
+                "INSERT INTO {$this->log_table} (migration_name, status, batch) VALUES (?, ?, ?)",
+                ['x.php', $status, $batch + 1]
+            );
+        }
+
+        $this->assertSame('completed', $this->manager()->get_status('x.php')['status'] ?? null);
+    }
+
     private function manager(): MigrationManager
     {
         $manager = new MigrationManager($this->db, $this->dir . '/migrations', $this->dir . '/seeds');

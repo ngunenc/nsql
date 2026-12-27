@@ -1099,13 +1099,18 @@ PHP;
     {
         $this->ensure_migrations_table();
         $result = $this->db->get_row(
-            "SELECT * FROM {$this->migrations_table} WHERE migration_name = :name",
+            "SELECT * FROM {$this->migrations_table} WHERE migration_name = :name ORDER BY id DESC",
             ['name' => $migration_name]
         );
 
         if (! $result) {
             return null;
         }
+        return $this->to_status($result);
+    }
+
+    private function to_status(object $result): array
+    {
         $row = get_object_vars($result);
 
         return [
@@ -1133,22 +1138,7 @@ PHP;
             "SELECT * FROM {$this->migrations_table} ORDER BY batch ASC, id ASC"
         );
 
-        $statuses = [];
-        foreach ($results as $result) {
-            $statuses[] = [
-                'migration_name' => $result->migration_name,
-                'status' => $result->status,
-                'batch' => (int)$result->batch,
-                'executed_at' => $result->executed_at,
-                'rolled_back_at' => $result->rolled_back_at,
-                'rolled_back_by' => $result->rolled_back_by,
-                'rollback_batch' => $result->rollback_batch ? (int)$result->rollback_batch : null,
-                'duration' => $result->duration ? (float)$result->duration : null,
-                'error_message' => $result->error_message,
-            ];
-        }
-
-        return $statuses;
+        return array_map($this->to_status(...), $results);
     }
 
     /**
@@ -1170,22 +1160,7 @@ PHP;
             ['status' => $status]
         );
 
-        $statuses = [];
-        foreach ($results as $result) {
-            $statuses[] = [
-                'migration_name' => $result->migration_name,
-                'status' => $result->status,
-                'batch' => (int)$result->batch,
-                'executed_at' => $result->executed_at,
-                'rolled_back_at' => $result->rolled_back_at,
-                'rolled_back_by' => $result->rolled_back_by,
-                'rollback_batch' => $result->rollback_batch ? (int)$result->rollback_batch : null,
-                'duration' => $result->duration ? (float)$result->duration : null,
-                'error_message' => $result->error_message,
-            ];
-        }
-
-        return $statuses;
+        return array_map($this->to_status(...), $results);
     }
 
     /**
