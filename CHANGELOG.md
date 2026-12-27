@@ -10,6 +10,7 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ### Added
 - İmleçli sayfalamada geri yön: `cursor_paginate()` sonucu `prev_cursor` içerir (`Model` dahil). Önceki sürümlerin `next_cursor` değerleri çalışmaya devam eder.
+- Şema oluşturucu: `table()` içinde `foreign()` ile var olan tabloya yabancı anahtar ekleme; `drop_foreign()` ve `drop_foreign_named()`. SQLite tabloyu yeniden kurar. Yetim satır varsa ekleme reddedilir.
 
 ### Fixed
 

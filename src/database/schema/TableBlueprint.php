@@ -34,6 +34,9 @@ final class TableBlueprint
     private array $dropped_indexes = [];
 
     /** @var list<string> */
+    private array $dropped_foreign_keys = [];
+
+    /** @var list<string> */
     private array $dropped_columns = [];
 
     /** @var list<array{string, string}> */
@@ -140,7 +143,7 @@ final class TableBlueprint
     }
 
     /**
-     * Yalnızca create() içinde.
+     * table() içinde var olan tabloya eklenir; mevcut satırlar kurala uymuyorsa işlem hata verir.
      *
      * @param string|list<string> $columns
      * @param string|list<string> $references
@@ -174,6 +177,25 @@ final class TableBlueprint
             'on_delete' => $on_delete === null ? null : strtoupper($on_delete),
             'on_update' => $on_update === null ? null : strtoupper($on_update),
         ];
+    }
+
+    /** @param string|list<string> $columns foreign() çağrısında verilen kolonlar */
+    public function drop_foreign(string|array $columns): void
+    {
+        $this->drop_foreign_named($this->constraint_name(self::names($columns), 'foreign', null));
+    }
+
+    /** Elle adlandırılmış ya da tablo yeniden adlandırılmadan önce oluşturulmuş yabancı anahtarlar için */
+    public function drop_foreign_named(string $name): void
+    {
+        self::assert_name($name);
+        $this->dropped_foreign_keys[] = $name;
+    }
+
+    /** @return list<string> */
+    public function dropped_foreign_keys(): array
+    {
+        return $this->dropped_foreign_keys;
     }
 
     /** @param string|list<string> $columns index() çağrısında verilen kolonlar */

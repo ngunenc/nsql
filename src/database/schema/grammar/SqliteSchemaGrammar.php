@@ -45,15 +45,34 @@ final class SqliteSchemaGrammar extends SchemaGrammar
 
     public function guard(TableBlueprint $table, \Closure $apply): void
     {
+        $rebuilds = $table->foreign_keys() !== [] || $table->dropped_foreign_keys() !== [];
         foreach ($table->columns() as $column) {
-            if ($column->is_change()) {
-                (new SqliteTableRebuilder($this->db))->guard($table->table, $apply);
+            $rebuilds = $rebuilds || $column->is_change();
+        }
+        if (! $rebuilds) {
+            $apply();
 
-                return;
-            }
+            return;
         }
 
-        $apply();
+        $self_referencing = false;
+        foreach ($table->foreign_keys() as $key) {
+            $self_referencing = $self_referencing || strcasecmp($key['on'], $table->table) === 0;
+        }
+        (new SqliteTableRebuilder($this->db))->guard($table->table, $apply, $self_referencing);
+    }
+
+    /** SQLite kısıtı ALTER ile silemez: tablo yeniden kurulur */
+    protected function drop_foreign_keys(TableBlueprint $table, array $names): array
+    {
+        return [fn () => (new SqliteTableRebuilder($this->db))->rebuild($table->table, dropped: $names)];
+    }
+
+    protected function add_foreign_keys(TableBlueprint $table, array $keys): array
+    {
+        $added = array_map(fn (array $key): array => $key + ['clause' => $this->foreign_clause($key)], $keys);
+
+        return [fn () => (new SqliteTableRebuilder($this->db))->rebuild($table->table, added: $added)];
     }
 
     /** Bütün değişiklikler tek yeniden kurmada uygulanır */

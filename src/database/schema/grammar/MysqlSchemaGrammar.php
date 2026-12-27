@@ -59,6 +59,46 @@ final class MysqlSchemaGrammar extends SchemaGrammar
         return 'DROP INDEX ' . $this->quote($index) . " ON {$quoted_table}";
     }
 
+    /** MySQL'in anahtar için kendi açtığı indeks kalır */
+    protected function drop_foreign_keys(TableBlueprint $table, array $names): array
+    {
+        return array_map(
+            fn (string $name): string => 'ALTER TABLE ' . $this->quote($table->table) . ' DROP FOREIGN KEY ' . $this->quote($name),
+            $names
+        );
+    }
+
+    /** MariaDB'nin bazı sürümleri (ör. 11.5.2) yetim satır varken de anahtarı ekler: önce nsql denetler */
+    protected function add_foreign_keys(TableBlueprint $table, array $keys): array
+    {
+        $statements = [];
+        foreach ($keys as $key) {
+            $statements[] = fn () => $this->assert_no_orphans($table->table, $key);
+        }
+
+        return [...$statements, ...parent::add_foreign_keys($table, $keys)];
+    }
+
+    /** @param array{columns: list<string>, on: string, references: list<string>, name: string} $key */
+    private function assert_no_orphans(string $table, array $key): void
+    {
+        $matches = [];
+        $filled = [];
+        foreach ($key['columns'] as $i => $column) {
+            $matches[] = 'p.' . $this->quote($key['references'][$i]) . ' = c.' . $this->quote($column);
+            $filled[] = 'c.' . $this->quote($column) . ' IS NOT NULL';
+        }
+        $statement = $this->pdo()->query(
+            'SELECT 1 FROM ' . $this->quote($table) . ' c WHERE ' . implode(' AND ', $filled)
+            . ' AND NOT EXISTS (SELECT 1 FROM ' . $this->quote($key['on']) . ' p WHERE ' . implode(' AND ', $matches) . ') LIMIT 1'
+        );
+        $orphan = $statement !== false && $statement->fetchColumn() !== false;
+        $statement && $statement->closeCursor();
+        if ($orphan) {
+            throw new \LogicException("Yabancı anahtar eklenemez: {$table} tablosunda {$key['on']} karşılığı olmayan satır var.");
+        }
+    }
+
     /** MODIFY kolonun tamamını yeniden yazar: yorum ve kolona özel collation korunmaz */
     protected function change_column(TableBlueprint $table, ColumnDefinition $column, string $stored_name): array
     {

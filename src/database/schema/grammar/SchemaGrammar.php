@@ -56,7 +56,7 @@ abstract class SchemaGrammar
         if ($table->columns() === []) {
             throw new \InvalidArgumentException("Tablo en az bir kolon içermelidir: {$table->table}");
         }
-        if ($table->dropped_columns() !== [] || $table->dropped_indexes() !== [] || $table->renamed_columns() !== []) {
+        if ($table->dropped_columns() !== [] || $table->dropped_indexes() !== [] || $table->dropped_foreign_keys() !== [] || $table->renamed_columns() !== []) {
             throw new \LogicException('create() içinde silme ve yeniden adlandırma kullanılamaz.');
         }
 
@@ -91,11 +91,7 @@ abstract class SchemaGrammar
 
         foreach ($table->foreign_keys() as $key) {
             $this->assert_known_columns($table, $key['columns']);
-            $lines[] = 'CONSTRAINT ' . $this->quote($key['name'])
-                . ' FOREIGN KEY (' . $this->column_list($key['columns']) . ')'
-                . ' REFERENCES ' . $this->quote($key['on']) . ' (' . $this->column_list($key['references']) . ')'
-                . ($key['on_delete'] === null ? '' : ' ON DELETE ' . $key['on_delete'])
-                . ($key['on_update'] === null ? '' : ' ON UPDATE ' . $key['on_update']);
+            $lines[] = $this->foreign_clause($key);
         }
 
         foreach ($table->indexes() as $index) {
@@ -109,18 +105,24 @@ abstract class SchemaGrammar
     }
 
     /**
-     * Sıra: indeks sil, yeniden adlandır, kolon sil, değiştir, ekle, indeks ekle.
+     * Sıra: yabancı anahtar sil, indeks sil, yeniden adlandır, kolon sil, değiştir, ekle, indeks ekle,
+     * yabancı anahtar ekle. Silinen anahtar kolon ve indeksini serbest bırakır; yenisi onları kullanabilir.
      *
      * @return list<string|\Closure(): void>
      */
     public function alter(TableBlueprint $table): array
     {
-        if ($table->primary_columns() !== [] || $table->foreign_keys() !== []) {
-            throw new \LogicException('primary() ve foreign() yalnızca create() içinde kullanılabilir.');
+        if ($table->primary_columns() !== []) {
+            throw new \LogicException('primary() yalnızca create() içinde kullanılabilir.');
         }
 
         $name = $this->quote($table->table);
-        $statements = array_map(fn (string $index): string => $this->drop_index($name, $index), $table->dropped_indexes());
+        $statements = $table->dropped_foreign_keys() === []
+            ? []
+            : $this->drop_foreign_keys($table, $table->dropped_foreign_keys());
+        foreach ($table->dropped_indexes() as $index) {
+            $statements[] = $this->drop_index($name, $index);
+        }
         foreach ($table->renamed_columns() as [$from, $to]) {
             $statements[] = "ALTER TABLE {$name} RENAME COLUMN " . $this->quote($from) . ' TO ' . $this->quote($to);
         }
@@ -146,7 +148,43 @@ abstract class SchemaGrammar
             array_push($statements, ...$this->change_columns($table, $changes));
         }
 
-        return [...$statements, ...$added, ...$this->create_indexes($table)];
+        $keys = $table->foreign_keys() === [] ? [] : $this->add_foreign_keys($table, $table->foreign_keys());
+
+        return [...$statements, ...$added, ...$this->create_indexes($table), ...$keys];
+    }
+
+    /**
+     * @param list<string> $names
+     * @return list<string|\Closure(): void>
+     */
+    protected function drop_foreign_keys(TableBlueprint $table, array $names): array
+    {
+        return array_map(
+            fn (string $name): string => 'ALTER TABLE ' . $this->quote($table->table) . ' DROP CONSTRAINT ' . $this->quote($name),
+            $names
+        );
+    }
+
+    /**
+     * @param list<array{columns: list<string>, on: string, references: list<string>, name: string, on_delete: ?string, on_update: ?string}> $keys
+     * @return list<string|\Closure(): void>
+     */
+    protected function add_foreign_keys(TableBlueprint $table, array $keys): array
+    {
+        return array_map(
+            fn (array $key): string => 'ALTER TABLE ' . $this->quote($table->table) . ' ADD ' . $this->foreign_clause($key),
+            $keys
+        );
+    }
+
+    /** @param array{columns: list<string>, on: string, references: list<string>, name: string, on_delete: ?string, on_update: ?string} $key */
+    protected function foreign_clause(array $key): string
+    {
+        return 'CONSTRAINT ' . $this->quote($key['name'])
+            . ' FOREIGN KEY (' . $this->column_list($key['columns']) . ')'
+            . ' REFERENCES ' . $this->quote($key['on']) . ' (' . $this->column_list($key['references']) . ')'
+            . ($key['on_delete'] === null ? '' : ' ON DELETE ' . $key['on_delete'])
+            . ($key['on_update'] === null ? '' : ' ON UPDATE ' . $key['on_update']);
     }
 
     private static function stored_name(TableBlueprint $table, string $name): string

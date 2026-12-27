@@ -532,6 +532,7 @@ $this->schema()->table('posts', function (TableBlueprint $t) {
     $t->rename_column('author_id', 'writer_id');
     $t->drop_index(['author_id', 'created_at']);
     $t->unique('slug');
+    $t->foreign('writer_id', 'writers');        // var olan tabloya (v3.5+)
 });
 ```
 
@@ -540,19 +541,22 @@ $this->schema()->table('posts', function (TableBlueprint $t) {
 | `create($table, $fn)` / `table($table, $fn)` | Oluşturur / değiştirir |
 | `drop($table)`, `drop_if_exists($table)`, `rename($from, $to)` | Tablo işlemleri |
 | Kolonlar | `id`, `foreign_id`, `integer`, `string` (255), `text`, `boolean`, `decimal` (10,2), `float`, `date`, `datetime`, `time`, `json`, `binary`; `nullable()`, `default()`, `change()` |
-| Kısıt ve indeks | `primary`, `unique`, `index`, `foreign` (`primary` ve `foreign` yalnızca `create` içinde) |
-| Silme ve adlandırma | `drop_column`, `rename_column`, `drop_index`, `drop_unique`, `drop_index_named` |
+| Kısıt ve indeks | `primary`, `unique`, `index`, `foreign` (`primary` yalnızca `create` içinde) |
+| Silme ve adlandırma | `drop_column`, `rename_column`, `drop_index`, `drop_unique`, `drop_index_named`, `drop_foreign`, `drop_foreign_named` (v3.5+) |
 
 - `default('CURRENT_TIMESTAMP' | 'CURRENT_DATE' | 'CURRENT_TIME')` yalnızca tarih/saat kolonlarında ifadedir, diğerlerinde sabit metindir. MySQL'de `text`, `json`, `binary` varsayılan alamaz.
 - Var olan tabloya eklenen `NOT NULL` kolon varsayılan ister.
 - İndeks adı `tablo_kolonlar_index` (benzersizde `_unique`) biçimindedir; tablo ya da kolon yeniden adlandırılınca **değişmez**, eski indeksi `drop_index_named()` ile silin.
+- `table()` içinde `foreign()` mevcut satırları doğrular: kurala uymayan (yetim) satır varsa hata verir. MySQL/MariaDB'de denetimi nsql ekleme öncesinde kendisi yapar (bazı MariaDB sürümleri yetim satırla da anahtar ekler), `foreign_key_checks = 0` olsa da.
+- `drop_foreign(['author_id'])` varsayılan adı (`tablo_kolonlar_foreign`) siler; elle adlandırılmış ya da yeniden adlandırma öncesinden kalan anahtar için `drop_foreign_named()`. MySQL'in anahtar için açtığı indeks kalır.
 - MySQL DDL'de örtük commit yapar: yarıda kalan `table()` geri alınmaz. `change()` (`MODIFY COLUMN`) kolonun yorumunu ve collation'ını korumaz.
 - PostgreSQL'de örtük dönüşemeyen tip değişimi hata verir.
 
 ### SQLite
 
-- `change()` tabloyu yeniden kurar: veri, rowid, `AUTOINCREMENT` sayacı, indeksler, trigger'lar, view'lar, tablo düzeyi kısıtlar ve diğer kolonlar korunur.
-- Korunamayacağı için reddedilenler: birincil anahtar kolonu; kendi tanımında `UNIQUE`, `CHECK`, `REFERENCES`, `COLLATE`, `ON CONFLICT` ya da üretilen (`GENERATED` / `AS`) ifade bulunan kolon; sanal tablo.
+- `change()`, `foreign()` ve `drop_foreign()` tabloyu yeniden kurar: veri, rowid, `AUTOINCREMENT` sayacı, indeksler, trigger'lar, view'lar, tablo düzeyi kısıtlar ve diğer kolonlar korunur.
+- Anahtar silmede yalnızca `CONSTRAINT ad FOREIGN KEY …` biçimindeki tablo kısıtı bulunur (nsql'in ürettiği biçim); kolon tanımındaki `REFERENCES`, adsız kısıt ya da arada virgül olmadan başka kısıtla yazılmış anahtar reddedilir.
+- `change()` için korunamayacağından reddedilenler: birincil anahtar kolonu; kendi tanımında `UNIQUE`, `CHECK`, `REFERENCES`, `COLLATE`, `ON CONFLICT` ya da üretilen (`GENERATED` / `AS`) ifade bulunan kolon; sanal tablo.
 - Yabancı anahtarlar açıkken başka bir tablonun (ya da kendisinin) referans verdiği tablo açık transaction içinde kurulamaz. Migration `within_transaction(): false` döndürmelidir (`down()` için de geçerli); bu durumda migration adımları ile günlük kaydı birlikte atomik değildir.
 - SQLite yeni tipe dönüşemeyen değeri hata vermeden olduğu gibi saklar (diğer sürücüler hata verir).
 - `drop_column` SQLite 3.35+ ister.

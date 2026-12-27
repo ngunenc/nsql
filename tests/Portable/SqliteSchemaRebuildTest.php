@@ -227,6 +227,124 @@ class SqliteSchemaRebuildTest extends TestCase
         $this->assertSame(1, (int) $this->scalar('PRAGMA foreign_keys'));
     }
 
+    private function add_fk(string $table, string $column, string $on, ?string $on_delete = null): void
+    {
+        $this->schema->table($table, fn (TableBlueprint $t) => $t->foreign($column, $on, on_delete: $on_delete));
+    }
+
+    private function assert_refused(string $needle, callable $call): void
+    {
+        try {
+            $call();
+            $this->fail('İşlem reddedilmeliydi');
+        } catch (\Exception $e) {
+            $this->assertStringContainsString($needle, $e->getMessage());
+        }
+    }
+
+    public function test_adding_a_self_referencing_cascade_key_keeps_rows(): void
+    {
+        $this->exec(
+            'CREATE TABLE s (id INTEGER PRIMARY KEY, parent INTEGER)',
+            'INSERT INTO s VALUES (1, NULL), (2, 1), (3, 2)',
+            'PRAGMA foreign_keys = ON'
+        );
+
+        $this->add_fk('s', 'parent', 'S', 'cascade');
+
+        $this->assertSame(3, (int) $this->scalar('SELECT COUNT(*) FROM s'));
+        $this->assertCount(1, $this->rows('PRAGMA foreign_key_list(s)'));
+        $this->assertSame(1, (int) $this->scalar('PRAGMA foreign_keys'));
+    }
+
+    public function test_orphans_refuse_a_new_key_with_checks_on_or_off(): void
+    {
+        $this->exec(
+            'CREATE TABLE p (id INTEGER PRIMARY KEY)',
+            'CREATE TABLE c (id INTEGER PRIMARY KEY, p_id INTEGER)',
+            'INSERT INTO c VALUES (1, 404)'
+        );
+        $before = $this->table_sql('c');
+
+        foreach (['OFF', 'ON'] as $mode) {
+            $this->exec("PRAGMA foreign_keys = {$mode}");
+            $refused = false;
+            try {
+                $this->add_fk('c', 'p_id', 'p');
+            } catch (\Exception) {
+                $refused = true;
+            }
+            $this->assertTrue($refused, "Yetim satır kabul edildi (foreign_keys {$mode})");
+            $this->assertSame($before, $this->table_sql('c'));
+            $this->assertSame(1, (int) $this->scalar('SELECT COUNT(*) FROM c'));
+        }
+    }
+
+    public function test_key_to_a_missing_table_is_refused(): void
+    {
+        $this->exec('CREATE TABLE c (id INTEGER PRIMARY KEY, p_id INTEGER)');
+
+        $this->assert_refused('missing', fn () => $this->add_fk('c', 'p_id', 'missing'));
+    }
+
+    public function test_adding_and_dropping_keys_preserves_the_rest(): void
+    {
+        $this->exec(
+            'PRAGMA foreign_keys = OFF',
+            'CREATE TABLE p (id INTEGER PRIMARY KEY)',
+            'CREATE TABLE c (id INTEGER PRIMARY KEY AUTOINCREMENT, a INTEGER, b INTEGER CHECK (b > 0), '
+                . 'CONSTRAINT "c_a_old" FOREIGN KEY (a) REFERENCES p (id) ON UPDATE CASCADE -- son satır yorumu' . "\n)",
+            'CREATE INDEX c_a_index ON c (a)',
+            'CREATE TRIGGER c_noop AFTER INSERT ON c BEGIN SELECT 1; END',
+            'INSERT INTO p VALUES (1)',
+            'INSERT INTO c VALUES (10, 1, 1)',
+            'DELETE FROM c',
+            'INSERT INTO c (a, b) VALUES (999, 1)'
+        );
+
+        // a kolonundaki eski ihlal, başka bir anahtarı eklemeyi ve silmeyi engellemez
+        $this->add_fk('c', 'b', 'p');
+        $this->assertCount(2, $this->rows('PRAGMA foreign_key_list(c)'));
+        $this->schema->table('c', fn (TableBlueprint $t) => $t->drop_foreign('b'));
+        $this->assertCount(1, $this->rows('PRAGMA foreign_key_list(c)'));
+        $this->schema->table('c', fn (TableBlueprint $t) => $t->drop_foreign_named('C_A_OLD'));
+
+        $this->assertSame([], $this->rows('PRAGMA foreign_key_list(c)'));
+        $this->assertStringContainsString('CHECK (b > 0)', $this->table_sql('c'));
+        $this->assertSame(2, (int) $this->scalar("SELECT COUNT(*) FROM sqlite_master WHERE tbl_name = 'c' AND type IN ('index', 'trigger')"));
+        $this->assertSame(11, (int) $this->scalar("SELECT seq FROM sqlite_sequence WHERE name = 'c'"));
+    }
+
+    public function test_keys_that_cannot_be_removed_safely_are_refused(): void
+    {
+        $this->exec(
+            'CREATE TABLE p (id INTEGER PRIMARY KEY)',
+            'CREATE TABLE inline_fk (id INTEGER PRIMARY KEY, a INTEGER REFERENCES p (id))',
+            'CREATE TABLE glued (id INTEGER PRIMARY KEY, a INTEGER, CONSTRAINT glued_a_foreign FOREIGN KEY (a) REFERENCES p (id) CHECK (a > 0))'
+        );
+        $drop = fn (string $table) => fn () => $this->schema->table($table, fn (TableBlueprint $t) => $t->drop_foreign('a'));
+
+        $this->assert_refused('inline_fk', $drop('inline_fk'));
+        $this->assert_refused('CHECK', $drop('glued'));
+        $this->assertStringContainsString('CHECK (a > 0)', $this->table_sql('glued'));
+    }
+
+    public function test_key_on_a_referenced_table_needs_no_transaction(): void
+    {
+        $this->parent_and_child();
+        $this->exec('CREATE TABLE g (id INTEGER PRIMARY KEY)', 'ALTER TABLE p ADD COLUMN g_id INTEGER NULL');
+
+        $this->assert_refused(
+            'within_transaction',
+            fn () => $this->db->transaction(fn () => $this->add_fk('p', 'g_id', 'g'))
+        );
+        $this->add_fk('p', 'g_id', 'g');
+
+        $this->assertCount(1, $this->rows('PRAGMA foreign_key_list(p)'));
+        $this->assertSame(1, (int) $this->scalar('SELECT COUNT(*) FROM c'));
+        $this->assertSame(1, (int) $this->scalar('PRAGMA foreign_keys'));
+    }
+
     public function test_failure_midway_leaves_data_schema_and_settings_untouched(): void
     {
         $this->parent_and_child();

@@ -6,7 +6,7 @@ use nsql\database\Nsql;
 use PDO;
 
 /**
- * SQLite kolon tanımını değiştiremez: yeni tablo kurulur, satırlar kopyalanır, eskisi silinip yenisi onun
+ * SQLite kolon tanımını ve yabancı anahtarları değiştiremez: yeni tablo kurulur, satırlar kopyalanır, eskisi silinip yenisi onun
  * adını alır. Adımlar çağıranın transaction'ı içinde çalışmalıdır.
  *
  * Yabancı anahtarlar açıkken referans verilen tabloyu silmek ON DELETE CASCADE ile çocuk satırları da siler.
@@ -20,10 +20,14 @@ final class SqliteTableRebuilder
     {
     }
 
-    /** @param \Closure(): void $apply */
-    public function guard(string $table, \Closure $apply): void
+    /**
+     * @param \Closure(): void $apply
+     * @param bool $self_referencing Tabloya kendine referans eklenecek: şemada henüz görünmez, ama eski tabloyu
+     *                               silmek yeni tablodaki satırları CASCADE ile yok ederdi
+     */
+    public function guard(string $table, \Closure $apply, bool $self_referencing = false): void
     {
-        if (! $this->foreign_keys_enabled() || $this->referencing_tables($table) === []) {
+        if (! $this->foreign_keys_enabled() || (! $self_referencing && $this->referencing_tables($table) === [])) {
             $apply();
 
             return;
@@ -32,7 +36,7 @@ final class SqliteTableRebuilder
         $this->pdo()->exec('PRAGMA foreign_keys = OFF');
         if ($this->foreign_keys_enabled()) {
             throw new \LogicException(
-                "SQLite change(): {$table} yabancı anahtarla referans veriliyor ve açık bir transaction içinde "
+                "SQLite yeniden kurma: {$table} yabancı anahtarla referans veriliyor ve açık bir transaction içinde "
                 . 'güvenle yeniden kurulamaz. Migration\'da within_transaction() false döndürmelidir.'
             );
         }
@@ -44,8 +48,12 @@ final class SqliteTableRebuilder
         }
     }
 
-    /** @param array<string, string> $definitions kolon adı => yeni kolon tanımı */
-    public function rebuild(string $table, array $definitions): void
+    /**
+     * @param array<string, string> $definitions kolon adı => yeni kolon tanımı
+     * @param list<array{columns: list<string>, on: string, references: list<string>, on_delete: ?string, on_update: ?string, clause: string}> $added
+     * @param list<string> $dropped silinecek yabancı anahtar kısıtlarının adları
+     */
+    public function rebuild(string $table, array $definitions = [], array $added = [], array $dropped = []): void
     {
         $stored = $this->rows("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE", [$table]);
         if ($stored === []) {
@@ -53,7 +61,7 @@ final class SqliteTableRebuilder
         }
         ['name' => $table, 'sql' => $sql] = $stored[0];
         if (preg_match('/^\s*CREATE\s+VIRTUAL\s/i', $sql) === 1) {
-            throw new \LogicException("SQLite change(): sanal tablo yeniden kurulamaz: {$table}");
+            throw new \LogicException("SQLite yeniden kurma: sanal tablo yeniden kurulamaz: {$table}");
         }
 
         $quoted = $this->quote($table);
@@ -71,6 +79,23 @@ final class SqliteTableRebuilder
             $parsed->replace_column($name, $definition);
             $changed[] = strtolower($name);
         }
+        foreach ($dropped as $name) {
+            $parsed->remove_foreign_key($name);
+        }
+        $signatures = [];
+        foreach ($added as $key) {
+            if ($this->rows("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE", [$key['on']]) === []) {
+                throw new \InvalidArgumentException("Referans verilen tablo bulunamadı: {$key['on']}");
+            }
+            $parsed->add_constraint($key['clause']);
+            $signatures[] = self::signature(
+                $key['on'],
+                $key['columns'],
+                $key['references'],
+                $key['on_update'] ?? 'NO ACTION',
+                $key['on_delete'] ?? 'NO ACTION'
+            );
+        }
 
         $dependents = array_column($this->rows(
             "SELECT sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND tbl_name = ? COLLATE NOCASE"
@@ -81,7 +106,7 @@ final class SqliteTableRebuilder
         $related = array_unique([$table, ...$this->referencing_tables($table)]);
         $violations = $this->violations($related);
         $unchanged = $this->unchanged_columns($quoted, $changed);
-        $foreign_keys = $this->rows("PRAGMA foreign_key_list({$quoted})");
+        $foreign_keys = array_values($this->foreign_keys($table));
 
         $temp = $this->quote('_nsql_rebuild_' . $table);
         $this->db->query($parsed->create_sql($temp));
@@ -96,15 +121,70 @@ final class SqliteTableRebuilder
             $this->db->query($statement);
         }
 
+        $rebuilt = array_values($this->foreign_keys($table));
         if (
             $this->unchanged_columns($quoted, $changed) !== $unchanged
-            || $this->rows("PRAGMA foreign_key_list({$quoted})") !== $foreign_keys
+            || count($rebuilt) !== count($foreign_keys) - count($dropped) + count($signatures)
+            || self::without(self::without($rebuilt, $signatures), $foreign_keys) !== []
         ) {
-            throw new \LogicException("SQLite change(): yeniden kurulan {$table} eskisiyle eşleşmiyor.");
+            throw new \LogicException("SQLite yeniden kurma: yeniden kurulan {$table} eskisiyle eşleşmiyor.");
         }
-        if (array_diff($this->violations($related), $violations) !== []) {
-            throw new \LogicException("SQLite change(): {$table} yeniden kurulunca yabancı anahtar ihlali oluşuyor.");
+        foreach ($this->violations($related) as $violation => $count) {
+            // Eklenen anahtarda tek ihlal bile reddedilir; diğerlerinde yalnızca yenileri
+            $new_key = in_array($violation, array_map(fn (string $s): string => "{$table}|{$s}", $signatures), true);
+            if ($count > ($new_key ? 0 : ($violations[$violation] ?? 0))) {
+                throw new \LogicException("SQLite yeniden kurma: {$table} için yabancı anahtar ihlali oluşuyor.");
+            }
         }
+    }
+
+    /** @return array<int, string> PRAGMA'daki anahtar numarası => numaradan bağımsız imza */
+    private function foreign_keys(string $table): array
+    {
+        $keys = [];
+        foreach ($this->rows('PRAGMA foreign_key_list(' . $this->quote($table) . ')') as $row) {
+            $keys[$row['id']][(int) $row['seq']] = $row;
+        }
+
+        return array_map(function (array $parts): string {
+            ksort($parts);
+
+            return self::signature(
+                $parts[0]['table'],
+                array_column($parts, 'from'),
+                array_column($parts, 'to'),
+                $parts[0]['on_update'],
+                $parts[0]['on_delete']
+            );
+        }, $keys);
+    }
+
+    /**
+     * @param array<int, ?string> $from
+     * @param array<int, ?string> $to
+     */
+    private static function signature(string $parent, array $from, array $to, string $on_update, string $on_delete): string
+    {
+        return strtolower($parent . '(' . implode(',', $from) . '>' . implode(',', $to) . ") {$on_update}/{$on_delete}");
+    }
+
+    /**
+     * Yinelenenleri de sayan küme farkı
+     *
+     * @param list<string> $items
+     * @param list<string> $remove
+     * @return list<string>
+     */
+    private static function without(array $items, array $remove): array
+    {
+        foreach ($remove as $value) {
+            $at = array_search($value, $items, true);
+            if ($at !== false) {
+                unset($items[$at]);
+            }
+        }
+
+        return array_values($items);
     }
 
     /**
@@ -187,14 +267,16 @@ final class SqliteTableRebuilder
      * ("foreign key mismatch") işlemi engellemesin.
      *
      * @param array<int, string> $tables
-     * @return list<string>
+     * @return array<string, int> "tablo|anahtar imzası" => ihlal sayısı
      */
     private function violations(array $tables): array
     {
         $violations = [];
         foreach ($tables as $table) {
+            $keys = $this->foreign_keys($table);
             foreach ($this->rows('PRAGMA foreign_key_check(' . $this->quote($table) . ')') as $row) {
-                $violations[] = serialize($row);
+                $violation = $table . '|' . $keys[$row['fkid']];
+                $violations[$violation] = ($violations[$violation] ?? 0) + 1;
             }
         }
 

@@ -172,6 +172,89 @@ class SchemaBuilderPortableTest extends PortableTestCase
         $this->assertSame(0, $this->db->table('b_children')->count());
     }
 
+    private function fk_tables(): void
+    {
+        if (self::driver() === 'sqlite') {
+            $this->db->query('PRAGMA foreign_keys = ON');
+        }
+        $this->schema->create('b_parents', fn (TableBlueprint $t) => $t->id());
+        $this->schema->create('b_children', function (TableBlueprint $t): void {
+            $t->id();
+            $t->foreign_id('parent_id');
+        });
+        $this->db->table('b_parents')->insert_many([['id' => 7]]);
+        $this->db->table('b_children')->insert(['parent_id' => 7]);
+    }
+
+    private function orphan_is_accepted(): bool
+    {
+        try {
+            $this->db->table('b_children')->insert_many([['id' => 99, 'parent_id' => 404]]);
+        } catch (QueryException) {
+            return false;
+        }
+        $this->db->table('b_children')->where('id', '=', 99)->delete();
+
+        return true;
+    }
+
+    public function test_foreign_key_is_added_to_and_dropped_from_an_existing_table(): void
+    {
+        $this->fk_tables();
+
+        $this->schema->table('b_children', function (TableBlueprint $t): void {
+            $t->foreign('parent_id', 'b_parents', on_delete: 'cascade');
+        });
+        $this->assertFalse($this->orphan_is_accepted());
+        $this->assertSame(1, $this->db->table('b_children')->count());
+
+        $this->schema->table('b_children', fn (TableBlueprint $t) => $t->drop_foreign('parent_id'));
+        $this->assertTrue($this->orphan_is_accepted());
+        $this->assertSame(1, $this->db->table('b_children')->count());
+    }
+
+    public function test_foreign_key_is_refused_when_rows_are_orphaned(): void
+    {
+        $this->fk_tables();
+        $this->db->table('b_children')->insert(['parent_id' => 404]);
+
+        $refused = false;
+        try {
+            $this->schema->table('b_children', fn (TableBlueprint $t) => $t->foreign('parent_id', 'b_parents'));
+        } catch (\Exception) {
+            $refused = true;
+        }
+        $this->assertTrue($refused, 'Yetim satır varken yabancı anahtar eklendi');
+        $this->assertSame(2, $this->db->table('b_children')->count());
+        $this->assertTrue($this->orphan_is_accepted());
+    }
+
+    public function test_column_and_its_foreign_key_are_added_and_dropped_together(): void
+    {
+        $this->fk_tables();
+
+        $this->schema->table('b_children', function (TableBlueprint $t): void {
+            $t->foreign_id('other_id')->nullable();
+            $t->foreign('other_id', 'b_parents');
+        });
+        $this->assertContains('other_id', $this->columns('b_children') ?? []);
+
+        $this->schema->table('b_children', function (TableBlueprint $t): void {
+            $t->drop_foreign('other_id');
+            $t->drop_column('other_id');
+        });
+        $this->assertSame(['id', 'parent_id'], $this->columns('b_children'));
+        $this->assertSame(1, $this->db->table('b_children')->count());
+    }
+
+    public function test_dropping_an_unknown_foreign_key_fails(): void
+    {
+        $this->fk_tables();
+
+        $this->expectException(\Exception::class);
+        $this->schema->table('b_children', fn (TableBlueprint $t) => $t->drop_foreign('parent_id'));
+    }
+
     public function test_rename_and_drop_table(): void
     {
         $this->schema->create('b_items', fn (TableBlueprint $t) => $t->id());
@@ -281,7 +364,11 @@ class SchemaBuilderPortableTest extends PortableTestCase
             fn () => $this->schema->table('b_items', fn (TableBlueprint $t) => $t->integer('must')),
             fn () => $this->schema->table('b_items', function (TableBlueprint $t): void {
                 $t->integer('ok')->nullable();
-                $t->foreign('ok', 'b_items');
+                $t->primary('ok');
+            }),
+            fn () => $this->schema->create('b_renamed', function (TableBlueprint $t): void {
+                $t->id();
+                $t->drop_foreign('id');
             }),
             fn () => $this->schema->table('b_items', function (TableBlueprint $t): void {
                 $t->integer('ok')->nullable();

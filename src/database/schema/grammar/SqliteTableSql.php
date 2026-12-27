@@ -3,7 +3,8 @@
 namespace nsql\database\schema\grammar;
 
 /**
- * sqlite_master'daki CREATE TABLE metnini yalnızca istenen kolon tanımlarını değiştirecek kadar ayrıştırır.
+ * sqlite_master'daki CREATE TABLE metnini yalnızca istenen kolon tanımlarını ve yabancı anahtar kısıtlarını
+ * değiştirecek kadar ayrıştırır.
  * Geri kalan her şey (kısıtlar, yorumlar, tablo seçenekleri) metin olarak aynen korunur.
  *
  * @internal
@@ -26,12 +27,15 @@ final class SqliteTableSql
     /**
      * @param list<list<array{string, int, string}>> $segments gövdenin üst düzey virgülle ayrılmış parçaları
      * @param list<string> $options kapanış parantezinden sonraki sözcükler
+     * @param list<int> $commas parçaları ayıran virgüllerin konumları
      */
     private function __construct(
         private string $sql,
         private int $body_start,
         private array $segments,
-        private array $options
+        private array $options,
+        private array $commas,
+        private int $body_end
     ) {
     }
 
@@ -44,6 +48,8 @@ final class SqliteTableSql
         $depth = 0;
         $start = null;
         $closed = false;
+        $commas = [];
+        $body_end = 0;
         $segments = [[]];
         $options = [];
         foreach ($matches as $match) {
@@ -70,10 +76,12 @@ final class SqliteTableSql
                 $depth++;
             } elseif ($text === ')' && --$depth === 0) {
                 $closed = true;
+                $body_end = $offset;
 
                 continue;
             } elseif ($text === ',' && $depth === 1) {
                 $segments[] = [];
+                $commas[] = $offset;
 
                 continue;
             }
@@ -84,7 +92,7 @@ final class SqliteTableSql
             throw new \LogicException('Tablo tanımı ayrıştırılamadı.');
         }
 
-        return new self($sql, $start, $segments, $options);
+        return new self($sql, $start, $segments, $options, $commas, $body_end);
     }
 
     public function without_rowid(): bool
@@ -113,6 +121,47 @@ final class SqliteTableSql
         }
 
         throw new \LogicException("SQLite change(): kolon tanımı bulunamadı: {$name}");
+    }
+
+    public function add_constraint(string $clause): void
+    {
+        // Kapanış parantezinin hemen önü: son satırdaki "--" yorumu eklemeyi yutamaz
+        $previous = $this->replacements[$this->body_end][1] ?? '';
+        $this->replacements[$this->body_end] = [0, "{$previous}, {$clause}"];
+    }
+
+    /** Yalnızca "CONSTRAINT ad FOREIGN KEY" biçimindeki tablo kısıtı silinebilir */
+    public function remove_foreign_key(string $name): void
+    {
+        foreach ($this->segments as $i => $tokens) {
+            if (
+                $i === 0 || count($tokens) < 3
+                || strtoupper($tokens[0][0]) !== 'CONSTRAINT'
+                || strtoupper($tokens[2][0]) !== 'FOREIGN'
+                || strcasecmp($tokens[1][2] === 'quoted' ? substr($tokens[1][0], 1, -1) : $tokens[1][0], $name) !== 0
+            ) {
+                continue;
+            }
+
+            // SQLite tablo kısıtları arasında virgül istemez: aynı parçadaki başka kısıt da silinirdi
+            $depth = 0;
+            foreach (array_slice($tokens, 3) as [$text, , $kind]) {
+                $depth += $text === '(' ? 1 : ($text === ')' ? -1 : 0);
+                if ($depth === 0 && $kind === 'word' && in_array(strtoupper($text), self::TABLE_CONSTRAINTS, true)) {
+                    throw new \LogicException(
+                        "SQLite yeniden kurma: {$name} ile aynı tanımdaki " . strtoupper($text) . ' korunamaz; araya virgül koyun.'
+                    );
+                }
+            }
+
+            $from = $this->commas[$i - 1];
+            $last = $tokens[array_key_last($tokens)];
+            $this->replacements[$from] = [$last[1] + strlen($last[0]) - $from, ''];
+
+            return;
+        }
+
+        throw new \InvalidArgumentException("SQLite: adlandırılmış yabancı anahtar bulunamadı: {$name}");
     }
 
     public function create_sql(string $quoted_table): string
