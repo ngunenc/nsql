@@ -2,10 +2,12 @@
 
 namespace nsql\database;
 
+use nsql\database\migration\MigrationLoader;
+use nsql\database\migration\MigrationLock;
+use nsql\database\migration\MigrationReport;
+
 class MigrationManager
 {
-    private const DATE_PREFIX_PATTERN = '/^\d{4}_\d{2}_\d{2}_\d{6}_/';
-
     private const OPTIONAL_COLUMNS = [
         'error_message' => 'TEXT NULL',
         'duration' => 'FLOAT NULL',
@@ -13,13 +15,6 @@ class MigrationManager
         'rolled_back_by' => 'VARCHAR(255) NULL',
         'rollback_batch' => 'INT NULL',
     ];
-
-    /**
-     * require_once ikinci çağrıda dosyanın döndürdüğü nesneyi vermez; sonuçlar süreç boyunca saklanır.
-     *
-     * @var array<string, mixed>
-     */
-    private static array $included_files = [];
 
     private Nsql $db;
     private array $migrations = [];
@@ -32,15 +27,10 @@ class MigrationManager
     /** @var array<string, list<string>> add_dependency() ile elle eklenenler (load_migrations() korur) */
     private array $manual_dependencies = [];
 
-    /** İç içe kilitli çağrılar (rollback() → rollback_batch()) kilidi bir kez alır */
-    private int $lock_depth = 0;
-    /** @var resource|null SQLite kilit dosyası */
-    private $lock_file = null;
+    private ?MigrationLock $lock = null;
 
     /**
-     * Eşzamanlı migrate/rollback'e karşı kilit içinde çalıştırır (#87): MySQL GET_LOCK,
-     * PostgreSQL advisory lock, SQLite veritabanı dosyasına bağlı dosya kilidi.
-     * Kilit bağlantı (oturum) düzeyindedir; süreç ölürse veritabanı kilidi bırakır.
+     * Eşzamanlı migrate/rollback'e karşı kilit içinde çalıştırır (bkz. MigrationLock).
      *
      * @template T
      * @param callable(): T $fn
@@ -48,122 +38,9 @@ class MigrationManager
      */
     private function with_lock(callable $fn): mixed
     {
-        if ($this->lock_depth > 0) {
-            $this->lock_depth++;
-            try {
-                return $fn();
-            } finally {
-                $this->lock_depth--;
-            }
-        }
+        $this->lock ??= new MigrationLock($this->db);
 
-        $this->acquire_lock();
-        $this->lock_depth = 1;
-        try {
-            return $fn();
-        } finally {
-            $this->lock_depth = 0;
-            $this->release_lock();
-        }
-    }
-
-    private function lock_name(): string
-    {
-        // MySQL kilit adı en fazla 64 karakter
-        return substr('nsql_migrations_' . $this->migrations_table, 0, 64);
-    }
-
-    private function acquire_lock(): void
-    {
-        $timeout = max(0, (int) Config::get('migration_lock_timeout', Config::migration_lock_timeout));
-        $pdo = $this->db->get_pdo() ?? throw new exceptions\MigrationException('Migration kilidi için veritabanı bağlantısı yok.');
-        $deadline = microtime(true) + $timeout;
-
-        $acquired = match ($this->db->get_driver_name()) {
-            'mysql' => (function () use ($pdo, $timeout): bool {
-                $stmt = $pdo->prepare('SELECT GET_LOCK(?, ?)');
-                $stmt->execute([$this->lock_name(), $timeout]);
-                $result = $stmt->fetchColumn();
-                $stmt->closeCursor();
-
-                return (int) $result === 1;
-            })(),
-            'pgsql' => self::poll($deadline, function () use ($pdo): bool {
-                $stmt = $pdo->prepare('SELECT pg_try_advisory_lock(hashtext(?))');
-                $stmt->execute([$this->lock_name()]);
-                $result = $stmt->fetchColumn();
-                $stmt->closeCursor();
-
-                return $result === true || $result === 't' || $result === 1 || $result === '1';
-            }),
-            default => $this->acquire_file_lock($pdo, $deadline),
-        };
-
-        if (! $acquired) {
-            throw new exceptions\MigrationException(
-                "Migration kilidi {$timeout} sn içinde alınamadı; başka bir migrate/rollback çalışıyor olabilir "
-                . '(MIGRATION_LOCK_TIMEOUT).'
-            );
-        }
-    }
-
-    private function release_lock(): void
-    {
-        $pdo = $this->db->get_pdo();
-        try {
-            match ($this->db->get_driver_name()) {
-                'mysql' => $pdo?->prepare('SELECT RELEASE_LOCK(?)')->execute([$this->lock_name()]),
-                'pgsql' => $pdo?->prepare('SELECT pg_advisory_unlock(hashtext(?))')->execute([$this->lock_name()]),
-                default => null,
-            };
-        } catch (\PDOException) {
-            // Bağlantı koptuysa sunucu kilidi zaten bıraktı
-        } finally {
-            if (is_resource($this->lock_file)) {
-                flock($this->lock_file, LOCK_UN);
-                fclose($this->lock_file);
-            }
-            $this->lock_file = null;
-        }
-    }
-
-    /**
-     * SQLite: aynı makinedeki süreçler arası dosya kilidi (veritabanı dosya yoluna göre).
-     */
-    private function acquire_file_lock(\PDO $pdo, float $deadline): bool
-    {
-        $stmt = $pdo->query("SELECT file FROM pragma_database_list WHERE name = 'main'");
-        $file = $stmt !== false ? (string) $stmt->fetchColumn() : '';
-        $key = hash('sha256', ($file !== '' ? $file : 'memory:' . spl_object_id($pdo)) . "\0" . $this->migrations_table);
-        $handle = fopen(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nsql_migrations_' . substr($key, 0, 16) . '.lock', 'c');
-        if ($handle === false) {
-            return false;
-        }
-
-        if (! self::poll($deadline, static fn (): bool => flock($handle, LOCK_EX | LOCK_NB))) {
-            fclose($handle);
-
-            return false;
-        }
-        $this->lock_file = $handle;
-
-        return true;
-    }
-
-    /**
-     * @param callable(): bool $attempt
-     */
-    private static function poll(float $deadline, callable $attempt): bool
-    {
-        while (true) {
-            if ($attempt()) {
-                return true;
-            }
-            if (microtime(true) >= $deadline) {
-                return false;
-            }
-            usleep(200_000);
-        }
+        return $this->lock->run($this->migrations_table, $fn);
     }
 
     /**
@@ -372,80 +249,10 @@ class MigrationManager
             return;
         }
 
-        $files = glob($this->migrations_path . '/*.php');
-        if ($files === false) {
-            $files = [];
+        [$this->migrations, $file_dependencies] = (new MigrationLoader($this->db))->load($this->migrations_path);
+        foreach ($file_dependencies as $name => $dependencies) {
+            $this->dependencies[$name] = array_values(array_unique([...$this->dependencies[$name] ?? [], ...$dependencies]));
         }
-        sort($files, SORT_STRING);
-
-        foreach ($files as $file) {
-            $migration_name = basename($file);
-            $migration = $this->instantiate_from_file($file, Migration::class);
-            if (! $migration instanceof Migration) {
-                throw new \RuntimeException("Migration dosyası bir migration nesnesi veya sınıfı sağlamıyor: {$migration_name}");
-            }
-
-            if (method_exists($migration, 'set_connection')) {
-                $migration->set_connection($this->db);
-            }
-
-            $this->migrations[$migration_name] = $migration;
-
-            foreach ($migration->get_dependencies() as $dep) {
-                $this->dependencies[$migration_name] ??= [];
-                if (! in_array($dep, $this->dependencies[$migration_name], true)) {
-                    $this->dependencies[$migration_name][] = $dep;
-                }
-            }
-        }
-    }
-
-    /**
-     * Dosyanın döndürdüğü nesneyi veya dosyada tanımlı sınıfın örneğini verir.
-     */
-    private function instantiate_from_file(string $file, string $expected_type): ?object
-    {
-        $key = realpath($file) ?: $file;
-        if (! array_key_exists($key, self::$included_files)) {
-            self::$included_files[$key] = (static fn (string $__file) => require_once $__file)($file);
-        }
-
-        $returned = self::$included_files[$key];
-        if (is_object($returned)) {
-            return $returned instanceof $expected_type || $expected_type === 'object' ? $returned : null;
-        }
-
-        foreach ($this->class_candidates($file) as $class_name) {
-            if (class_exists($class_name, false)) {
-                $instance = new $class_name();
-
-                return $instance instanceof $expected_type || $expected_type === 'object' ? $instance : null;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @return array<string>
-     */
-    private function class_candidates(string $file): array
-    {
-        $base = basename($file, '.php');
-        $short = preg_replace(self::DATE_PREFIX_PATTERN, '', $base) ?? $base;
-
-        $namespace = '';
-        $source = file_get_contents($file);
-        if ($source !== false && preg_match('/^\s*namespace\s+([A-Za-z0-9_\\\\]+)\s*;/m', $source, $m)) {
-            $namespace = $m[1] . '\\';
-        }
-
-        return array_values(array_unique([
-            $namespace . $short,
-            $namespace . $base,
-            'nsql\\database\\migrations\\' . $short,
-            'nsql\\database\\seeds\\' . $short,
-        ]));
     }
 
     /**
@@ -1021,7 +828,7 @@ PHP;
             throw new \RuntimeException("Seeder dosyası bulunamadı: {$class}");
         }
 
-        $seeder = $this->instantiate_from_file($file, 'object');
+        $seeder = (new MigrationLoader($this->db))->instantiate($file, 'object');
         if ($seeder === null) {
             throw new \RuntimeException("Seeder dosyası bir nesne veya sınıf sağlamıyor: {$class}");
         }
@@ -1098,32 +905,8 @@ PHP;
     public function get_status(string $migration_name): ?array
     {
         $this->ensure_migrations_table();
-        $result = $this->db->get_row(
-            "SELECT * FROM {$this->migrations_table} WHERE migration_name = :name ORDER BY id DESC",
-            ['name' => $migration_name]
-        );
 
-        if (! $result) {
-            return null;
-        }
-        return $this->to_status($result);
-    }
-
-    private function to_status(object $result): array
-    {
-        $row = get_object_vars($result);
-
-        return [
-            'migration_name' => $row['migration_name'],
-            'status' => $row['status'],
-            'batch' => (int) $row['batch'],
-            'executed_at' => $row['executed_at'],
-            'rolled_back_at' => $row['rolled_back_at'],
-            'rolled_back_by' => $row['rolled_back_by'],
-            'rollback_batch' => $row['rollback_batch'] ? (int) $row['rollback_batch'] : null,
-            'duration' => $row['duration'] ? (float) $row['duration'] : null,
-            'error_message' => $row['error_message'],
-        ];
+        return $this->report()->status($migration_name);
     }
 
     /**
@@ -1134,11 +917,8 @@ PHP;
     public function get_all_statuses(): array
     {
         $this->ensure_migrations_table();
-        $results = $this->db->get_results(
-            "SELECT * FROM {$this->migrations_table} ORDER BY batch ASC, id ASC"
-        );
 
-        return array_map($this->to_status(...), $results);
+        return $this->report()->all();
     }
 
     /**
@@ -1155,12 +935,8 @@ PHP;
         }
 
         $this->ensure_migrations_table();
-        $results = $this->db->get_results(
-            "SELECT * FROM {$this->migrations_table} WHERE status = :status ORDER BY batch ASC, id ASC",
-            ['status' => $status]
-        );
 
-        return array_map($this->to_status(...), $results);
+        return $this->report()->by_status($status);
     }
 
     /**
@@ -1171,33 +947,8 @@ PHP;
     public function get_migration_history(): array
     {
         $this->ensure_migrations_table();
-        $results = $this->db->get_results(
-            "SELECT * FROM {$this->migrations_table} ORDER BY batch ASC, id ASC"
-        );
 
-        $history = [];
-        foreach ($results as $result) {
-            $batch = (int)$result->batch;
-            if (! isset($history[$batch])) {
-                $history[$batch] = [
-                    'batch' => $batch,
-                    'migrations' => [],
-                ];
-            }
-
-            $history[$batch]['migrations'][] = [
-                'migration_name' => $result->migration_name,
-                'status' => $result->status,
-                'executed_at' => $result->executed_at,
-                'rolled_back_at' => $result->rolled_back_at,
-                'rolled_back_by' => $result->rolled_back_by,
-                'rollback_batch' => $result->rollback_batch ? (int)$result->rollback_batch : null,
-                'duration' => $result->duration ? (float)$result->duration : null,
-                'error_message' => $result->error_message,
-            ];
-        }
-
-        return array_values($history);
+        return $this->report()->history();
     }
 
     /**
@@ -1214,20 +965,7 @@ PHP;
         $applied = $this->get_applied_migrations();
         $applied_count = count($applied);
 
-        $status_counts = $this->db->get_results(
-            "SELECT status, COUNT(*) as count FROM {$this->migrations_table} GROUP BY status"
-        );
-
-        $counts = [
-            'pending' => 0,
-            'completed' => 0,
-            'failed' => 0,
-            'rolled_back' => 0,
-        ];
-
-        foreach ($status_counts as $row) {
-            $counts[$row->status] = (int)$row->count;
-        }
+        $counts = $this->report()->status_counts();
 
         $pending_migrations = [];
         foreach ($this->migrations as $name => $migration) {
@@ -1256,33 +994,12 @@ PHP;
     public function get_batch_status(int $batch): array
     {
         $this->ensure_migrations_table();
-        $results = $this->db->get_results(
-            "SELECT * FROM {$this->migrations_table} WHERE batch = :batch ORDER BY id ASC",
-            ['batch' => $batch]
-        );
 
-        if (empty($results)) {
-            throw new \RuntimeException("Batch {$batch} bulunamadı.");
-        }
+        return $this->report()->batch($batch);
+    }
 
-        $migrations = [];
-        foreach ($results as $result) {
-            $migrations[] = [
-                'migration_name' => $result->migration_name,
-                'status' => $result->status,
-                'executed_at' => $result->executed_at,
-                'rolled_back_at' => $result->rolled_back_at,
-                'rolled_back_by' => $result->rolled_back_by,
-                'rollback_batch' => $result->rollback_batch ? (int)$result->rollback_batch : null,
-                'duration' => $result->duration ? (float)$result->duration : null,
-                'error_message' => $result->error_message,
-            ];
-        }
-
-        return [
-            'batch' => $batch,
-            'migration_count' => count($migrations),
-            'migrations' => $migrations,
-        ];
+    private function report(): MigrationReport
+    {
+        return new MigrationReport($this->db, $this->migrations_table);
     }
 }
