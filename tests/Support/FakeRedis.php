@@ -10,9 +10,26 @@ final class FakeRedis
     /** @var array<string, mixed> */
     public array $data = [];
 
+    public int $get_calls = 0;
+
+    public int $mget_calls = 0;
+
     public function get(string $key): mixed
     {
+        $this->get_calls++;
+
         return $this->data[$key] ?? false;
+    }
+
+    /**
+     * @param list<string> $keys
+     * @return list<mixed>
+     */
+    public function mGet(array $keys): array
+    {
+        $this->mget_calls++;
+
+        return array_map(fn (string $key) => $this->data[$key] ?? false, $keys);
     }
 
     public function setex(string $key, int $ttl, string $value): bool

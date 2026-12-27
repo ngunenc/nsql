@@ -9,8 +9,13 @@ namespace nsql\database\cache;
  * yazılır; clear() yalnızca bu öneke ait anahtarları siler, aynı Redis veritabanındaki diğer
  * uygulamaların verisine dokunmaz.
  */
-class RedisAdapter implements CacheAdapterInterface
+class RedisAdapter implements BulkCacheAdapterInterface
 {
+    /** Başarısız bağlantıdan sonra yeniden denemeden önce beklenen süre (saniye) */
+    public const RETRY_COOLDOWN_SECONDS = 5;
+
+    private float $retry_after = 0.0;
+
     /** @var \Redis|null */
     private ?object $redis = null;
     private string $host;
@@ -62,37 +67,58 @@ class RedisAdapter implements CacheAdapterInterface
             return true;
         }
 
-        if (! extension_loaded('redis')) {
+        if ($this->now() < $this->retry_after) {
             return false;
+        }
+
+        $this->redis = $this->create_client();
+        if ($this->redis === null) {
+            $this->retry_after = $this->now() + self::RETRY_COOLDOWN_SECONDS;
+
+            return false;
+        }
+
+        $this->connected = true;
+
+        return true;
+    }
+
+    /**
+     * Yeni bağlantı kurar; kurulamazsa null döner.
+     *
+     * @return \Redis|null
+     */
+    protected function create_client(): ?object
+    {
+        if (! extension_loaded('redis')) {
+            return null;
         }
 
         try {
-            $this->redis = new \Redis();
-            $connected = $this->redis->connect($this->host, $this->port, $this->timeout);
+            $redis = new \Redis();
 
-            if (! $connected) {
-                $this->redis = null;
-                return false;
+            if (! $redis->connect($this->host, $this->port, $this->timeout)) {
+                return null;
             }
 
             // Başarısız AUTH sonrası her komut NOAUTH ile düşer; bağlantı kurulmuş sayılmaz
-            if ($this->password !== null && ! $this->redis->auth($this->password)) {
-                $this->redis = null;
-
-                return false;
+            if ($this->password !== null && ! $redis->auth($this->password)) {
+                return null;
             }
 
             if ($this->database > 0) {
-                $this->redis->select($this->database);
+                $redis->select($this->database);
             }
 
-            $this->connected = true;
-            return true;
+            return $redis;
         } catch (\Exception $e) {
-            $this->redis = null;
-            $this->connected = false;
-            return false;
+            return null;
         }
+    }
+
+    protected function now(): float
+    {
+        return microtime(true);
     }
 
     /**
@@ -130,6 +156,31 @@ class RedisAdapter implements CacheAdapterInterface
             return SafeSerializer::decode($value);
         } catch (\Exception $e) {
             return null;
+        }
+    }
+
+    public function get_multiple(array $keys): array
+    {
+        $values = array_fill_keys($keys, null);
+        if ($keys === [] || ! $this->connect()) {
+            return $values;
+        }
+
+        try {
+            $raw = $this->client()->mGet(array_map(fn (string $key) => $this->key($key), $keys));
+            if (! is_array($raw)) {
+                return $values;
+            }
+
+            foreach ($keys as $index => $key) {
+                if (is_string($raw[$index] ?? null)) {
+                    $values[$key] = SafeSerializer::decode($raw[$index]);
+                }
+            }
+
+            return $values;
+        } catch (\Exception $e) {
+            return $values;
         }
     }
 

@@ -56,6 +56,18 @@ final class AdapterSimpleCache implements CacheInterface
     public function getMultiple(iterable $keys, mixed $default = null): iterable
     {
         $values = [];
+        if ($this->adapter instanceof BulkCacheAdapterInterface) {
+            $list = [];
+            foreach ($keys as $key) {
+                $list[] = (string) $key;
+            }
+            foreach ($this->adapter->get_multiple($list) as $key => $value) {
+                $values[$key] = $value ?? $default;
+            }
+
+            return $values;
+        }
+
         foreach ($keys as $key) {
             $values[$key] = $this->get($key, $default);
         }
