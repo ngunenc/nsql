@@ -1073,4 +1073,54 @@ class OrmPortableTest extends PortableTestCase
         Config::set('orm_table_naming', 'legacy');
         $this->assertSame('blogcategorys', (new BlogCategory($this->db))->get_table());
     }
+
+    public function test_model_paginate_hydrates_excludes_soft_deleted_and_eager_loads(): void
+    {
+        $author = $this->author();
+        foreach (['a', 'b', 'c', 'd'] as $title) {
+            (new Post($this->db, ['author_id' => $author->get_key(), 'title' => $title]))->save();
+        }
+        Post::first(fn ($q) => $q->where('title', '=', 'b'), $this->db)?->delete();
+
+        $result = null;
+        $queries = $this->capture_queries(function () use (&$result): void {
+            $result = Post::paginate(2, 2, fn ($q) => $q->order_by('id'), $this->db, ['author']);
+        });
+
+        $this->assertSame([3, 2, 2, 2], [$result['total'], $result['per_page'], $result['current_page'], $result['last_page']]);
+        $this->assertContainsOnlyInstancesOf(Post::class, $result['data']);
+        $this->assertSame(['d'], array_map(fn (Post $p) => $p->title, $result['data']));
+        $this->assertSame('Ayşe', $result['data'][0]->author?->name);
+        if (getenv('NSQL_TEST_QUERY_CACHE') !== '1') {
+            $this->assertCount(3, $queries);
+        }
+    }
+
+    public function test_model_cursor_paginate_walks_models_with_relations(): void
+    {
+        $author = $this->author();
+        foreach (['b', 'a', 'b', 'c'] as $title) {
+            (new Post($this->db, ['author_id' => $author->get_key(), 'title' => $title]))->save();
+        }
+        Post::first(fn ($q) => $q->where('title', '=', 'c'), $this->db)?->delete();
+
+        $first = Post::cursor_paginate(2, null, null, $this->db, ['author']);
+        $this->assertContainsOnlyInstancesOf(Post::class, $first['data']);
+        $this->assertSame(['b', 'a'], array_map(fn (Post $p) => $p->title, $first['data']));
+        $this->assertSame('Ayşe', $first['data'][1]->author?->name);
+        $second = Post::cursor_paginate(2, $first['next_cursor'], null, $this->db);
+        $this->assertSame(['b'], array_map(fn (Post $p) => $p->title, $second['data']));
+        $this->assertFalse($second['has_more']);
+
+        // Yinelenen değerli kolonda birincil anahtar kendiliğinden eşitlik bozucu olur
+        $seen = [];
+        $cursor = null;
+        do {
+            $mine = fn ($q) => $q->where('author_id', '=', $author->get_key());
+            $page = Post::cursor_paginate(1, $cursor, $mine, $this->db, column: 'title', direction: 'DESC');
+            $seen[] = $page['data'][0]->title;
+            $cursor = $page['next_cursor'];
+        } while ($cursor !== null && count($seen) < 10);
+        $this->assertSame(['b', 'b', 'a'], $seen);
+    }
 }

@@ -309,6 +309,63 @@ abstract class Model implements \JsonSerializable
     }
 
     /**
+     * QueryBuilder::paginate()'in model döndüren hâli.
+     *
+     * @param (callable(QueryBuilder): mixed)|null $scope Filtre ve sıralama
+     * @param list<string> $with Toplu yüklenecek ilişkiler
+     * @return array{data: list<static>, total: int, per_page: int, current_page: int, last_page: int}
+     */
+    public static function paginate(
+        int $per_page = 15,
+        int $page = 1,
+        ?callable $scope = null,
+        ?Nsql $db = null,
+        array $with = []
+    ): array {
+        $instance = new static($db);
+        $builder = $instance->query();
+        if ($scope !== null) {
+            $scope($builder);
+        }
+        $result = $builder->paginate($per_page, $page);
+        $models = static::hydrate($result['data'], $instance->db);
+        $result['data'] = $with === [] ? $models : static::eager_load($models, ...$with);
+
+        return $result;
+    }
+
+    /**
+     * QueryBuilder::cursor_paginate()'in model döndüren hâli. Sıralama kolonu varsayılan olarak birincil
+     * anahtardır; başka bir kolon verilirse birincil anahtar eşitlik bozucu olarak eklenir.
+     *
+     * @param (callable(QueryBuilder): mixed)|null $scope Yalnızca filtre; order_by/limit kullanılamaz
+     * @param list<string> $with Toplu yüklenecek ilişkiler
+     * @return array{data: list<static>, per_page: int, next_cursor: string|null, has_more: bool}
+     */
+    public static function cursor_paginate(
+        int $per_page = 15,
+        ?string $cursor = null,
+        ?callable $scope = null,
+        ?Nsql $db = null,
+        array $with = [],
+        ?string $column = null,
+        string $direction = 'ASC'
+    ): array {
+        $instance = new static($db);
+        $builder = $instance->query();
+        if ($scope !== null) {
+            $scope($builder);
+        }
+        $key = $instance->primary_key;
+        $column ??= $key;
+        $result = $builder->cursor_paginate($per_page, $cursor, $column, $direction, $column === $key ? null : $key);
+        $models = static::hydrate($result['data'], $instance->db);
+        $result['data'] = $with === [] ? $models : static::eager_load($models, ...$with);
+
+        return $result;
+    }
+
+    /**
      * İlişkileri model listesine toplu yükler: ilişki başına tek `WHERE anahtar IN (...)` sorgusu
      * (N+1 yerine; 1000'den fazla anahtar parçalara bölünür). `belongs_to`, `has_one`, `has_many`,
      * `belongs_to_many` desteklenir; has_many scope'u (sıralama, filtre) toplu sorguya uygulanır, scope içindeki
