@@ -82,6 +82,14 @@ class SensitiveDataFilterTest extends TestCase
                 'DETAIL:  Key (email)=(ali@x.com) already exists.',
                 'DETAIL:  Key (email)=(***) already exists.',
             ],
+            'pgsql expression index' => [
+                'DETAIL:  Key (lower(email::text))=(ali@x.com) already exists.',
+                'DETAIL:  Key (lower(email::text))=(***) already exists.',
+            ],
+            'pgsql exclusion' => [
+                'DETAIL:  Key (during)=([1,5)) conflicts with existing key (during)=([2,9)).',
+                'DETAIL:  Key (during)=(***) conflicts with existing key.',
+            ],
             'pgsql invalid input' => [
                 'ERROR:  invalid input syntax for type integer: "gizli"',
                 'ERROR:  invalid input syntax for type integer: "***"',

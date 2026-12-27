@@ -52,8 +52,8 @@ final class OpenTelemetryListener
         $error = $event->error;
         if ($error !== null) {
             $attributes['error.type'] = $error::class;
-            $code = (string) $error->getCode();
-            if ($code !== '' && $code !== '0') {
+            $code = self::status_code($error, $event->driver);
+            if ($code !== '') {
                 $attributes['db.response.status_code'] = $code;
             }
         }
@@ -64,22 +64,41 @@ final class OpenTelemetryListener
             ->setAttributes($attributes)
             ->startSpan();
         if ($error !== null) {
-            // recordException() kullanılmaz: ham mesaj ve yığın izi veri taşır
-            $span->setStatus(StatusCode::STATUS_ERROR, SensitiveDataFilter::mask_error_for_audit($error->getMessage()));
+            // Sürücü mesajı ve yığın izi veri taşıyabildiğinden gönderilmez (recordException() kullanılmaz)
+            $span->setStatus(StatusCode::STATUS_ERROR);
         }
         $span->end($end);
     }
 
+    /** MySQL ve SQLite'ta sürücünün kendi hata kodu, PostgreSQL'de SQLSTATE */
+    private static function status_code(\Throwable $error, string $driver): string
+    {
+        if ($driver !== 'pgsql' && $error instanceof \PDOException && isset($error->errorInfo[1])) {
+            return (string) $error->errorInfo[1];
+        }
+        $code = (string) $error->getCode();
+
+        return $code === '0' ? '' : $code;
+    }
+
     /**
      * PostgreSQL'de çift tırnak her zaman tanımlayıcıdır ve korunur; MySQL ve SQLite'ta metin değeri
-     * olabildiğinden maskelenir.
+     * olabildiğinden maskelenir. SQLite'ta yalnızca tablo adı konumundaki (FROM, JOIN, INTO, UPDATE, TABLE)
+     * çift tırnaklı ad korunur; `IS DISTINCT FROM "…"` bir değer olabileceğinden hariçtir.
      */
     private static function mask(string $sql, string $driver): string
     {
-        if ($driver !== 'pgsql') {
+        if ($driver === 'mysql') {
             return SensitiveDataFilter::mask_sql_for_audit($sql);
         }
-        $masked = SensitiveDataFilter::mask_sql_for_audit((string) preg_replace('/"([A-Za-z_]\w*+)"/', '`$1`', $sql));
+        $identifiers = $driver === 'pgsql'
+            ? preg_replace('/"([A-Za-z_]\w*+)"/', '`$1`', $sql)
+            : preg_replace_callback(
+                '/(?<value>\bDISTINCT\s+FROM\s+"[^"]*+")|(?<keyword>\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+)"(?<name>[A-Za-z_]\w*+)"/i',
+                fn (array $m): string => $m['value'] !== '' ? $m[0] : "{$m['keyword']}`{$m['name']}`",
+                $sql
+            );
+        $masked = SensitiveDataFilter::mask_sql_for_audit((string) $identifiers);
 
         return (string) preg_replace('/`([A-Za-z_]\w*+)`/', '"$1"', $masked);
     }

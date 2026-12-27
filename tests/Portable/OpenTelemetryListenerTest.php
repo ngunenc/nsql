@@ -96,8 +96,40 @@ class OpenTelemetryListenerTest extends PortableTestCase
         $this->assertSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
         $attributes = $span->getAttributes()->toArray();
         $this->assertSame(\PDOException::class, $attributes['error.type']);
-        $this->assertNotEmpty($attributes['db.response.status_code']);
+        $this->assertSame(
+            ['mysql' => '1054', 'pgsql' => '42703', 'sqlite' => '1'][self::driver()],
+            $attributes['db.response.status_code']
+        );
+        // Sürücü mesajı veri taşıyabilir (ör. PostgreSQL ifade indeksi ihlali): hiç gönderilmez
+        $this->assertSame('', $span->getStatus()->getDescription());
         $this->assertStringNotContainsString('gizli', $this->exported($span));
+    }
+
+    public function test_query_builder_keeps_table_name(): void
+    {
+        $this->db->on_query($this->listener);
+
+        $this->db->table('p_otel')->where('age', '=', 1)->get();
+
+        $this->assertSame('SELECT p_otel', $this->only_span()->getName());
+    }
+
+    public function test_quoted_value_after_distinct_from_is_still_masked(): void
+    {
+        ($this->listener)(new QueryEvent(
+            'SELECT 1 FROM "users" WHERE a IS DISTINCT FROM "gizli" AND b IS NOT DISTINCT  FROM "sir"',
+            [],
+            1.0,
+            null,
+            true,
+            null,
+            'sqlite'
+        ));
+
+        $exported = $this->exported($this->only_span());
+        $this->assertStringNotContainsString('gizli', $exported);
+        $this->assertStringNotContainsString('sir', $exported);
+        $this->assertSame('SELECT users', $this->only_span()->getName());
     }
 
     public function test_quoted_text_is_masked_by_dialect(): void

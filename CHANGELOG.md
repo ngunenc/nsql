@@ -9,7 +9,10 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 ## [3.4.0] - 2026-12-27
 
 ### Added
-- `nsql\database\monitoring\OpenTelemetryListener`: `on_query()` ile her sorgu için OpenTelemetry CLIENT span'i. Parametreler gönderilmez, sorgu metnindeki değerler maskelenir. `open-telemetry/api` isteğe bağlıdır (`composer require open-telemetry/api`).
+- `nsql\database\monitoring\OpenTelemetryListener`: `on_query()` ile her sorgu için OpenTelemetry CLIENT span'i. Parametreler gönderilmez, sorgu metnindeki değerler maskelenir. `open-telemetry/api` isteğe bağlıdır (`composer require open-telemetry/api:^1.1`).
+
+### Fixed
+- Hata mesajı maskelemesi, PostgreSQL ifade indeksi (`Key (lower(email))=(…)`) ve exclusion constraint ihlallerindeki değerleri de gizler (önceden log'lara açık yazılabiliyordu).
 
 ## [3.3.0] - 2026-12-27
 

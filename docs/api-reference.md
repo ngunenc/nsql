@@ -1060,7 +1060,7 @@ Olay yalnızca veritabanına giden sorgularda üretilir; cache'ten dönen sonuç
 ### OpenTelemetry (v3.4+)
 
 ```bash
-composer require open-telemetry/api   # span'leri dışa aktarmak için uygulamanızda SDK da gerekir
+composer require open-telemetry/api:^1.1   # span'leri dışa aktarmak için uygulamanızda SDK da gerekir
 ```
 
 ```php
@@ -1076,9 +1076,9 @@ Her sorgu bir `CLIENT` span'i olur; o anki bağlamdaki span'in altına eklenir v
 | `db.system.name` | `mysql` (MariaDB dahil), `postgresql`, `sqlite` |
 | `db.query.text` | Maskelenmiş SQL |
 | `db.query.summary` | İşlem ve ilk tablo (`SELECT users`); span adı da budur |
-| `error.type`, `db.response.status_code` | Yalnızca hatalı sorguda; durum `ERROR`, mesaj maskeli |
+| `error.type`, `db.response.status_code` | Yalnızca hatalı sorguda (sürücü kodu; PostgreSQL'de SQLSTATE); durum `ERROR`, mesaj gönderilmez |
 
-- Parametreler gönderilmez. Metin değerleri, sayılar ve yorumlar maskelenir; MySQL/SQLite'ta çift tırnaklı metinler de (bu yüzden SQLite'ta `"kolon"` yazımı da maskelenir).
+- Parametreler gönderilmez. Metin değerleri, sayılar ve yorumlar maskelenir; MySQL/SQLite'ta çift tırnaklı metinler de (bu yüzden SQLite'ta `"kolon"` yazımı da maskelenir; tablo adları korunur).
 - Cache'ten dönen sonuçlar span üretmez.
 - Dinleyicinin kendi hatası sorguya yayılmaz, `error_log`'a yazılır.
 

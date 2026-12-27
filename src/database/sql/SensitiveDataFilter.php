@@ -107,10 +107,12 @@ class SensitiveDataFilter
         return (string) preg_replace(
             [
                 '/\b(entry|value:?)(\s+)' . $quoted . '/i',
-                '/(\bKey \([^)]*\)=\()(.*?)(\)\s+(?:already exists|is not present|is still referenced))/i',
+                // İfade indekslerinde kolon listesi iç içe parantez taşır: Key (lower(email::text))=(…)
+                '/(\bKey \(.*?\)=\()(.*?)(\)\s+(?:already exists|is not present|is still referenced))/is',
+                '/(\bKey \(.*?\)=\().*?\bconflicts with existing key\b.*/is',
                 '/(\bfor type [\w ]+:\s*)"(?:[^"\\\\]|\\\\.)*"/i',
             ],
-            ["$1$2'***'", '$1***$3', '$1"***"'],
+            ["$1$2'***'", '$1***$3', '$1***) conflicts with existing key.', '$1"***"'],
             $message
         );
     }
