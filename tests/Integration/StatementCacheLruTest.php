@@ -34,7 +34,7 @@ class StatementCacheLruTest extends TestCase
 
     private function cached(string $sql): bool
     {
-        return (fn () => isset($this->statement_cache[$this->get_statement_cache_key($sql, [])]))->call($this->db);
+        return (fn () => $this->statements()->has($this->get_statement_cache_key($sql, [])))->call($this->db);
     }
 
     public function test_recently_used_statement_survives_eviction(): void

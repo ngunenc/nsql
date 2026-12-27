@@ -199,7 +199,7 @@ class Nsql
                 \nsql\database\logging\Logger::WARNING
             );
         }
-        $this->statement_cache_limit = (int)Config::get('statement_cache_limit', 100);
+        $this->statements()->limit = (int)Config::get('statement_cache_limit', 100);
 
         // Tek bağlantı: yalnızca pool (parent PDO açılmaz — çift bağlantı önlenir)
         $this->initialize_pool();

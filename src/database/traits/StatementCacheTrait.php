@@ -2,18 +2,33 @@
 
 namespace nsql\database\traits;
 
+use nsql\database\cache\StatementCache;
 use PDOStatement;
 
+/**
+ * Nsql'in statement önbelleği API'si; durum ve tahliye StatementCache içindedir.
+ */
 trait StatementCacheTrait
 {
-    private array $statement_cache = [];
-    private array $statement_cache_usage = [];
-    private int $statement_cache_limit = 100;
-    private array $statement_cache_frequency = []; // LFU için kullanım sıklığı
-    private int $statement_cache_hits = 0;
-    private int $statement_cache_misses = 0;
-    private bool $use_lfu_algorithm = false; // LFU algoritması kullanılsın mı?
-    private int $base_cache_limit = 50; // Temel cache limit
+    private ?StatementCache $statements = null;
+
+    /**
+     * İlk kullanımda oluşturulur: constructor çalışmadan üretilen örneklerde de (test çiftleri) güvenli.
+     */
+    private function statements(): StatementCache
+    {
+        return $this->statements ??= new StatementCache();
+    }
+
+    /**
+     * Kopyalanan Nsql kendi statement önbelleğiyle devam eder.
+     */
+    public function __clone()
+    {
+        if ($this->statements !== null) {
+            $this->statements = clone $this->statements;
+        }
+    }
 
     /**
      * Statement cache anahtarı oluşturur
@@ -23,59 +38,18 @@ trait StatementCacheTrait
         return md5($sql . '|' . serialize(array_keys($params)) . '|' . serialize(array_map('gettype', $params)));
     }
 
-    /**
-     * Statement'ı önbelleğe ekler (LRU veya LFU algoritması ile)
-     */
     private function add_to_statement_cache(string $key, PDOStatement $stmt): void
     {
-        // Dinamik cache size ayarla (memory kullanımına göre)
-        $this->adjust_cache_size();
+        $memory_warning = $this->setting('statement_cache_dynamic_size', false)
+            ? $this->memory_thresholds()['warning']
+            : null;
 
-        // Ekleme sırası = LRU sırası
-        unset($this->statement_cache[$key]);
-        $this->statement_cache[$key] = $stmt;
-        $this->statement_cache_usage[$key] = microtime(true);
-
-        // LFU için frequency başlat
-        if ($this->use_lfu_algorithm && !isset($this->statement_cache_frequency[$key])) {
-            $this->statement_cache_frequency[$key] = 0;
-        }
-
-        // Kapasite aşıldıysa en az kullanılanı çıkar
-        $current_limit = max(1, $this->get_dynamic_cache_limit());
-        while (count($this->statement_cache) > $current_limit) {
-            if ($this->use_lfu_algorithm) {
-                $this->evict_least_frequently_used_statement();
-            } else {
-                $this->evict_least_recently_used_statement();
-            }
-        }
+        $this->statements()->put($key, $stmt, $memory_warning);
     }
 
-    /**
-     * Statement'ı önbellekten alır (LRU veya LFU algoritması ile)
-     */
     private function get_from_statement_cache(string $key): ?PDOStatement
     {
-        if (! isset($this->statement_cache[$key])) {
-            $this->statement_cache_misses++;
-            return null;
-        }
-
-        $this->statement_cache_usage[$key] = microtime(true);
-
-        // LFU için frequency artır
-        if ($this->use_lfu_algorithm) {
-            $this->statement_cache_frequency[$key] = ($this->statement_cache_frequency[$key] ?? 0) + 1;
-        }
-
-        // LRU: sona taşı
-        $stmt = $this->statement_cache[$key];
-        unset($this->statement_cache[$key]);
-        $this->statement_cache[$key] = $stmt;
-        $this->statement_cache_hits++;
-
-        return $stmt;
+        return $this->statements()->get($key);
     }
 
     /**
@@ -83,108 +57,17 @@ trait StatementCacheTrait
      */
     public function clear_statement_cache(): void
     {
-        $this->statement_cache = [];
-        $this->statement_cache_usage = [];
-        $this->statement_cache_frequency = [];
-        $this->statement_cache_hits = 0;
-        $this->statement_cache_misses = 0;
-    }
-
-    /**
-     * En az kullanılan statement cache girişini çıkarır (O(1) complexity)
-     */
-    private function evict_least_recently_used_statement(): void
-    {
-        $oldest_key = array_key_first($this->statement_cache);
-        if ($oldest_key !== null) {
-            unset(
-                $this->statement_cache[$oldest_key],
-                $this->statement_cache_usage[$oldest_key],
-                $this->statement_cache_frequency[$oldest_key]
-            );
-        }
-    }
-
-    /**
-     * En az sıklıkla kullanılan statement'ı çıkarır (LFU algoritması)
-     */
-    private function evict_least_frequently_used_statement(): void
-    {
-        if (empty($this->statement_cache)) {
-            return;
-        }
-
-        // En düşük frequency'ye sahip key'i bul
-        $min_frequency = PHP_INT_MAX;
-        $evict_key = null;
-
-        foreach ($this->statement_cache_frequency as $key => $frequency) {
-            if (!isset($this->statement_cache[$key])) {
-                continue;
-            }
-
-            // Aynı frequency'de ise en eski erişim zamanını kullan
-            if (
-                $frequency < $min_frequency ||
-                ($frequency === $min_frequency && $evict_key !== null &&
-                 ($this->statement_cache_usage[$key] ?? 0) < ($this->statement_cache_usage[$evict_key] ?? 0))
-            ) {
-                $min_frequency = $frequency;
-                $evict_key = $key;
-            }
-        }
-
-        if ($evict_key !== null) {
-            unset(
-                $this->statement_cache[$evict_key],
-                $this->statement_cache_usage[$evict_key],
-                $this->statement_cache_frequency[$evict_key]
-            );
-        }
-    }
-
-    /**
-     * Dinamik cache size ayarlar (memory kullanımına göre)
-     */
-    private function adjust_cache_size(): void
-    {
-        if (! $this->setting('statement_cache_dynamic_size', false)) {
-            return;
-        }
-
-        $memory_usage = memory_get_usage(true);
-        $memory_limit = $this->memory_thresholds()['warning'];
-        $usage_ratio = $memory_usage / $memory_limit;
-
-        // Memory kullanımı yüksekse cache limit'i azalt
-        if ($usage_ratio > 0.75) {
-            $this->base_cache_limit = max(10, (int)($this->base_cache_limit * 0.7));
-        } elseif ($usage_ratio < 0.4) {
-            // Memory kullanımı düşükse cache limit'i artır
-            $this->base_cache_limit = min(200, (int)($this->base_cache_limit * 1.2));
-        }
-    }
-
-    /**
-     * Dinamik cache limit'i döndürür
-     */
-    private function get_dynamic_cache_limit(): int
-    {
-        if ($this->setting('statement_cache_dynamic_size', false)) {
-            return $this->base_cache_limit;
-        }
-        return $this->statement_cache_limit;
+        $this->statements()->clear();
     }
 
     /**
      * LFU algoritmasını etkinleştir/devre dışı bırak
      *
      * @param bool $enabled LFU algoritması aktif edilsin mi?
-     * @return void
      */
     public function set_lfu_algorithm(bool $enabled): void
     {
-        $this->use_lfu_algorithm = $enabled;
+        $this->statements()->lfu = $enabled;
     }
 
     /**
@@ -202,17 +85,6 @@ trait StatementCacheTrait
      */
     public function get_statement_cache_stats(): array
     {
-        $total_requests = $this->statement_cache_hits + $this->statement_cache_misses;
-        $hit_rate = $total_requests > 0 ? ($this->statement_cache_hits / $total_requests) * 100 : 0;
-
-        return [
-            'size' => count($this->statement_cache),
-            'limit' => $this->get_dynamic_cache_limit(),
-            'base_limit' => $this->base_cache_limit,
-            'hits' => $this->statement_cache_hits,
-            'misses' => $this->statement_cache_misses,
-            'hit_rate' => round($hit_rate, 2),
-            'algorithm' => $this->use_lfu_algorithm ? 'LFU' : 'LRU',
-        ];
+        return $this->statements()->stats((bool) $this->setting('statement_cache_dynamic_size', false));
     }
 }
