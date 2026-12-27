@@ -218,9 +218,6 @@ class SchemaBuilderPortableTest extends PortableTestCase
 
     public function test_change_column_definition_keeps_data(): void
     {
-        if (self::driver() === 'sqlite') {
-            $this->markTestSkipped('SQLite change() ayrı adımda (tablo yeniden kurma)');
-        }
         $this->schema->create('b_items', function (TableBlueprint $t): void {
             $t->id();
             $t->string('title', 20)->nullable()->default('a');

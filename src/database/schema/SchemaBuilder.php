@@ -20,7 +20,8 @@ use nsql\database\schema\grammar\SqliteSchemaGrammar;
  *     $schema->table('posts', fn (TableBlueprint $t) => $t->string('slug')->nullable());
  *
  * Tarifin tamamı önce derlenir; geçersizse hiçbir ifade çalışmaz. PostgreSQL ve SQLite'ta ifadeler tek
- * transaction içindedir. MySQL DDL'de örtük commit yaptığından yarıda kalan bir table() çağrısı geri alınmaz.
+ * transaction içindedir; SQLite'ta change() tabloyu yeniden kurar (bkz. SqliteTableRebuilder). MySQL DDL'de
+ * örtük commit yaptığından yarıda kalan bir table() çağrısı geri alınmaz.
  */
 final class SchemaBuilder
 {
@@ -50,7 +51,8 @@ final class SchemaBuilder
     {
         $blueprint = new TableBlueprint($table);
         $define($blueprint);
-        $this->run($this->grammar->alter($blueprint));
+        $statements = $this->grammar->alter($blueprint);
+        $this->grammar->guard($blueprint, fn () => $this->run($statements));
     }
 
     public function drop(string $table): void
@@ -76,16 +78,17 @@ final class SchemaBuilder
         return $this->db->quote_identifier($table);
     }
 
-    /** @param list<string> $statements */
+    /** @param list<string|\Closure(): void> $statements */
     private function run(array $statements): void
     {
         $apply = function () use ($statements): void {
-            foreach ($statements as $sql) {
-                $this->db->query($sql);
+            foreach ($statements as $statement) {
+                $statement instanceof \Closure ? $statement() : $this->db->query($statement);
             }
         };
 
-        if (count($statements) > 1 && $this->db->get_driver_name() !== 'mysql') {
+        $atomic = count($statements) > 1 || ($statements[0] ?? null) instanceof \Closure;
+        if ($atomic && $this->db->get_driver_name() !== 'mysql') {
             $this->db->transaction($apply);
 
             return;

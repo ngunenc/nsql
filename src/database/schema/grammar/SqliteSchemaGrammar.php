@@ -43,8 +43,33 @@ final class SqliteSchemaGrammar extends SchemaGrammar
         return parent::add_column($table, $column);
     }
 
+    public function guard(TableBlueprint $table, \Closure $apply): void
+    {
+        foreach ($table->columns() as $column) {
+            if ($column->is_change()) {
+                (new SqliteTableRebuilder($this->db))->guard($table->table, $apply);
+
+                return;
+            }
+        }
+
+        $apply();
+    }
+
+    /** Bütün değişiklikler tek yeniden kurmada uygulanır */
+    protected function change_columns(TableBlueprint $table, array $changes): array
+    {
+        $definitions = [];
+        foreach ($changes as [$column]) {
+            // Yeniden kurma, rename_column uygulandıktan sonra çalışır: yeni ad geçerlidir
+            $definitions[$column->name] = $this->column_sql($table, $column);
+        }
+
+        return [fn () => (new SqliteTableRebuilder($this->db))->rebuild($table->table, $definitions)];
+    }
+
     protected function change_column(TableBlueprint $table, ColumnDefinition $column, string $stored_name): array
     {
-        throw new \LogicException('SQLite change() henüz desteklenmiyor.');
+        throw new \LogicException('SQLite kolonları change_columns() ile toplu değiştirir.');
     }
 }

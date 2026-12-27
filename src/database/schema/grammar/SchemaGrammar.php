@@ -28,6 +28,28 @@ abstract class SchemaGrammar
      */
     abstract protected function change_column(TableBlueprint $table, ColumnDefinition $column, string $stored_name): array;
 
+    /**
+     * table() ifadelerinin tamamını (transaction dahil) çalıştırır
+     *
+     * @param \Closure(): void $apply
+     */
+    public function guard(TableBlueprint $table, \Closure $apply): void
+    {
+        $apply();
+    }
+
+    /**
+     * @param list<array{ColumnDefinition, string}> $changes [kolon, rename_column öncesi adı]
+     * @return list<string|\Closure(): void>
+     */
+    protected function change_columns(TableBlueprint $table, array $changes): array
+    {
+        return array_merge([], ...array_map(
+            fn (array $change): array => $this->change_column($table, ...$change),
+            $changes
+        ));
+    }
+
     /** @return list<string> */
     public function create(TableBlueprint $table): array
     {
@@ -89,7 +111,7 @@ abstract class SchemaGrammar
     /**
      * Sıra: indeks sil, yeniden adlandır, kolon sil, değiştir, ekle, indeks ekle.
      *
-     * @return list<string>
+     * @return list<string|\Closure(): void>
      */
     public function alter(TableBlueprint $table): array
     {
@@ -107,16 +129,21 @@ abstract class SchemaGrammar
         }
 
         $added = [];
+        $changes = [];
         foreach ($table->columns() as $column) {
             if ($table->is_auto_increment($column->name)) {
                 throw new \LogicException('Var olan tabloya id() eklenemez veya değiştirilemez.');
             }
             if ($column->is_change()) {
-                array_push($statements, ...$this->change_column($table, $column, self::stored_name($table, $column->name)));
+                $changes[] = [$column, self::stored_name($table, $column->name)];
 
                 continue;
             }
             $added[] = $this->add_column($table, $column);
+        }
+
+        if ($changes !== []) {
+            array_push($statements, ...$this->change_columns($table, $changes));
         }
 
         return [...$statements, ...$added, ...$this->create_indexes($table)];
