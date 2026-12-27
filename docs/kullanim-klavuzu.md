@@ -33,7 +33,7 @@ composer require ngunenc/nsql --prefer-dist
 
 ### Yapılandırma
 
-1. Proje kökünde `.env` oluşturun (`.env.example` dosyasından kopyalayın). Anahtarlar **büyük harf** olmalıdır; `config::get('db_host')` gibi çağrılar içeride `DB_HOST` ile eşleşir.
+1. Proje kökünde `.env` oluşturun (`.env.example` dosyasından kopyalayın). Anahtarlar **büyük harf** olmalıdır; `Config::get('db_host')` gibi çağrılar içeride `DB_HOST` ile eşleşir.
 
 2. **Kütüphane `vendor` ile kuruluysa** `.env` genelde uygulama kökündedir. nsql şu sırayla kök dizini arar:
    - Ortam değişkeni `NSQL_PROJECT_ROOT`
@@ -42,7 +42,7 @@ composer require ngunenc/nsql --prefer-dist
 
    `.env` söz dizimi (v2.4.0+): `export ANAHTAR=değer` desteklenir; tırnaksız değerde boşluktan sonra gelen `#` satır sonu yorumudur (`DB_HOST=localhost # yerel` → `localhost`). Değerinde ` #` geçen parolaları tırnak içinde yazın (`DB_PASS="a #b"`); boşluksuz `#` (`ab#cd`) değerin parçasıdır.
 
-   Öncelik: `.env` > ortam değişkeni > varsayılan. Docker / Kubernetes / CI'da ortam değişkeninin `.env`'yi ezmesi için **ortam değişkeni olarak** `ENV_OVERRIDES_DOTENV=true` verin (`.env` içinde tanımlanamaz). 3.0'da bu davranışın varsayılan olması planlanıyor.
+   Öncelik: `.env` > ortam değişkeni > varsayılan. Docker / Kubernetes / CI'da ortam değişkeninin `.env`'yi ezmesi için **ortam değişkeni olarak** `ENV_OVERRIDES_DOTENV=true` verin (`.env` içinde tanımlanamaz). Varsayılan bilerek `false`: sistemde kalmış bir `DB_*` değişkeni uygulamayı başka veritabanına bağlamasın. `ENV_OVERRIDES_DOTENV` hiç verilmemişse iki kaynakta farklı olan `DB_*` anahtarları loglanır; `true` ya da `false` vermek uyarıyı kapatır.
 
    > **Güvenlik notu:** varsayılan öncelikte dağıtım ortamının verdiği değişkenler (`DB_PASS`, `ENV` ...) sunucuda kalmış bir `.env` dosyası tarafından sessizce ezilir. Production'da `.env` dosyasını dağıtmayın ya da `ENV_OVERRIDES_DOTENV=true` kullanın.
 
@@ -80,7 +80,7 @@ DEBUG_MODE=false
 LOG_FILE=error_log.txt
 ```
 
-`new nsql()` çağrıldığında host, veritabanı adı, kullanıcı ve şifre **önce `.env` / ortam değişkeninden**, yoksa `config` varsayılanlarından okunur.
+`new Nsql()` çağrıldığında host, veritabanı adı, kullanıcı ve şifre `.env` / ortam değişkeninden okunur. Yerleşik varsayılan yoktur: eksikse `ConnectionException` eksik anahtarları listeler.
 
 ## 🚀 Temel Kullanım
 

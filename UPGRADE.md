@@ -13,6 +13,11 @@ Geriye uyumsuz değişiklikler:
 | `SecurityManager::secure_session_start()` | `nsql\security\Session::start()` |
 | `preload_query()`, `warm_cache_for_table()`, `warm_cache_all_tables()`, `set_cache_warming_strategy()` | `register_warm_query()` + `warm_cache()` |
 
+**Yerleşik veritabanı varsayılanları kaldırıldı.** 2.x, ayar yoksa `localhost` / `nsql` / `root` / boş parola deniyordu.
+Artık `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` değerlerini `.env` veya ortam değişkeni olarak tanımlayın (parolasız
+kullanıcı için `DB_PASS=`; SQLite'ta yalnızca `DB_NAME`). Eksikse `ConnectionException` eksik anahtarları listeler.
+Constructor'a veya DSN'e verilen değerler için ayar gerekmez.
+
 `Model::all()` artık satır nesneleri (`stdClass`) yerine model örnekleri döndürür (`get()` ile aynı). `$row->kolon` erişimi çalışmaya devam eder, ancak cast ve accessor uygulanır; `json_encode()` `to_array()` çıktısını verir; `(array) $row` veya `get_object_vars($row)` kullanan kod `$model->to_array()` kullanmalıdır.
 
 **1.x `snake_case` sınıf adları kaldırıldı** (`nsql\database\query_builder`, `nsql\security\session_manager` vb.); eski → yeni
@@ -211,7 +216,7 @@ Minor sürüm; yeni özellikler isteğe bağlıdır. Kontrol edilecek davranış
 |------------|-----------|-----------|
 | ORM `save()` yüklenmiş modelde yalnızca değişen kolonları yazar; değişiklik yoksa sorgu çalışmaz (#88) | Değişiklik olmadan `save()` çağırıp `updated_at`'in güncellenmesine ("touch") güvenen kod | `updated_at`'i açıkça atayın: `$model->set_attribute('updated_at', date('Y-m-d H:i:s'))->save()` |
 | `Model::exists()` metodu eklendi (#88) | Kendi modelinde `exists()` adlı metot tanımlayan sınıflar | Metodu yeniden adlandırın (imza uyuşmazlığı fatal error verir) |
-| `ORM_TRACK_EXISTS` (varsayılan `false`) (#88) | UUID / doğal anahtarlı modeller | Yeni modelin INSERT edilmesi için `ORM_TRACK_EXISTS=true` veya modelde `protected ?bool $track_exists = true;`. 3.0'da varsayılan `true` olacak; anahtarı dolu yüklenmemiş modeli UPDATE etmek için önce `find()` kullanın |
+| `ORM_TRACK_EXISTS` (varsayılan `false`) (#88) | UUID / doğal anahtarlı modeller | Yeni modelin INSERT edilmesi için `ORM_TRACK_EXISTS=true` veya modelde `protected ?bool $track_exists = true;`. `true` iken var olan satırı güncellemek için önce `find()` kullanın |
 | Paylaşılan cache'te süreç içi isabet doğrulanır (#103) | `QUERY_CACHE_DRIVER=redis` / `memcached` / `set_query_cache_store()` kullananlar | Her isabet store'a bir `getMultiple` yapar. Kısa ömürlü FPM isteklerinde ek maliyeti istemiyorsanız `QUERY_CACHE_LOCAL_VERIFY=false` |
 | Replica koptuğunda primary'ye düşme (#105) | Replica hatasını exception olarak bekleyen kod | Hata artık `warning` loglanıp okuma primary'de çalışır; `uses_read_replica()` false olur. Yeniden açmak için `set_read_replica()` |
 | Migration kilidi ve transaction (#87) | PostgreSQL/SQLite'ta `CREATE INDEX CONCURRENTLY` gibi transaction dışı işlem yapan migration'lar; MySQL'de `GET_LOCK` yetkisi | İlgili migration'da `within_transaction()` metodunu `false` döndürecek şekilde ezin. Eşzamanlı ikinci migrate `MIGRATION_LOCK_TIMEOUT` (60 sn) bekler |

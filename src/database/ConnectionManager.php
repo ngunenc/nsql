@@ -141,7 +141,7 @@ final class ConnectionManager
         if ($config === []) {
             $prefix = 'DB_' . strtoupper($key);
             throw new InvalidArgumentException(
-                "Tanımsız bağlantı: '{$key}'. connection_manager::add() ile ekleyin veya {$prefix}_HOST / {$prefix}_NAME tanımlayın."
+                "Tanımsız bağlantı: '{$key}'. ConnectionManager::add() ile ekleyin veya {$prefix}_HOST / {$prefix}_NAME tanımlayın."
             );
         }
 

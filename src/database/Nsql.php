@@ -2,6 +2,7 @@
 
 namespace nsql\database;
 
+use nsql\database\exceptions\ConnectionException;
 use InvalidArgumentException;
 use nsql\database\drivers\DriverFactory;
 use nsql\database\drivers\DriverInterface;
@@ -124,11 +125,24 @@ class Nsql
         // Takma adlar (postgres, PGSQL, mariadb) aşağıda tek adla karşılaştırılır
         $driver_name = $this->driver->get_driver_name();
 
-        // Config sınıfından değerleri al
-        $host = $host ?? Config::get('db_host', 'localhost');
-        $db = $db ?? Config::get('db_name', 'nsql');
-        $user = $user ?? Config::get('db_user', 'root');
-        $pass = $pass ?? Config::get('db_pass', '');
+        // Verilmeyen değerler Config'ten (.env / ortam değişkeni) gelir; yerleşik varsayılan yoktur
+        $is_sqlite = $driver_name === 'sqlite';
+        // Parola yalnızca kullanıcı da Config'ten geliyorsa zorunlu (boş değer tanımlıysa geçerli)
+        $pass_missing = $user === null && $pass === null && ! Config::has('db_pass');
+        $user_missing = $user === null && ! Config::has('db_user');
+        $host = $host ?? Config::get('db_host');
+        $db = $db ?? Config::get('db_name');
+        $user = $user ?? Config::get('db_user');
+        $pass = $pass ?? Config::get('db_pass');
+        if ((string) $host === '' && isset($dsn_params['unix_socket'])) {
+            $host = 'localhost';
+        }
+        self::assert_database_settings([
+            'DB_HOST' => ! $is_sqlite && (string) $host === '',
+            'DB_NAME' => (string) $db === '',
+            'DB_USER' => ! $is_sqlite && $user_missing,
+            'DB_PASS' => ! $is_sqlite && $pass_missing,
+        ]);
         $charset = $charset ?? Config::get('db_charset', $this->get_default_charset($driver_name));
         $port = $port ?? (int) Config::get('db_port', $this->get_default_port($driver_name));
         if ($this->driver->get_driver_name() !== 'sqlite') {
@@ -220,6 +234,21 @@ class Nsql
         }
         if ($this->query_cache !== null) {
             $this->query_cache = clone $this->query_cache;
+        }
+    }
+
+    /**
+     * @param array<string, bool> $settings anahtar => eksik mi
+     * @throws ConnectionException Zorunlu bir veritabanı ayarı eksikse
+     */
+    private static function assert_database_settings(array $settings): void
+    {
+        $missing = array_keys(array_filter($settings));
+        if ($missing !== []) {
+            throw new ConnectionException(
+                'Veritabanı ayarı eksik: ' . implode(', ', $missing)
+                . '. .env dosyasında veya ortam değişkeni olarak tanımlayın (bkz. .env.example).'
+            );
         }
     }
 

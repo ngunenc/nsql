@@ -646,7 +646,8 @@ abstract class Model implements \JsonSerializable
             }
 
             if ($data === []) {
-                return true;
+                // Yazılacak kolon yok (yalnızca anahtarı dolu model): satır yoksa başarı bildirilmez
+                return $this->exists || $this->matched_row($id);
             }
 
             $set_parts = [];
@@ -673,7 +674,7 @@ abstract class Model implements \JsonSerializable
                 $result = $this->db->update($sql, $params) !== false;
                 // Hiçbir satır etkilenmediyse kayıt yok olabilir (MySQL değeri değişmeyen satırı da 0 sayar):
                 // satır gerçekten yoksa başarı bildirilmez, INSERT'e de düşülmez
-                if ($result && $this->db->rows_affected() === 0 && ! $this->row_exists($id)) {
+                if ($result && $this->db->rows_affected() === 0 && ! $this->matched_row($id)) {
                     return false;
                 }
             }
@@ -813,6 +814,24 @@ abstract class Model implements \JsonSerializable
         $expected = $this->original[$column] ?? null;
 
         return $expected === null ? [" AND {$quoted} IS NULL", []] : [" AND {$quoted} = ?", [$expected]];
+    }
+
+    /**
+     * Güncellenecek satır var mı; yoksa yüklenmemiş model için nedeni ve çözümü loglanır (değer yazılmaz).
+     */
+    private function matched_row(mixed $id): bool
+    {
+        if ($this->row_exists($id)) {
+            return true;
+        }
+        if (! $this->exists) {
+            error_log(
+                static::class . '::save(): anahtarı dolu yeni model UPDATE edildi, eşleşen satır yok; '
+                . 'kayıt eklenmedi. Elle atanan anahtar için modelde $track_exists = true yapın.'
+            );
+        }
+
+        return false;
     }
 
     private function row_exists(mixed $id): bool

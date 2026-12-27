@@ -264,8 +264,8 @@ $db->clear_statement_cache();
 - **CacheTrait.php**: Sorgu sonuçlarını ve verileri önbelleğe alır.
   ```php
   // QUERY_CACHE_ENABLED=true, QUERY_CACHE_TIMEOUT=300
-  $db->preload_query($query);
-  $db->get_results($query);
+  $db->register_warm_query($query);
+  $db->warm_cache();
   ```
 - **StatementCacheTrait.php**: Hazırlanan SQL ifadelerini LRU algoritması ile önbelleğe alır.
   ```php
@@ -378,13 +378,6 @@ $user = $db->get_row('SELECT * FROM users WHERE id = :id', ['id' => (int) $_GET[
 - **Scalability**: Horizontal scaling, sharding, load balancing, monitoring ve alerting.
 - **Backup & Recovery**: Düzenli yedekleme, otomatik recovery, rollback ve point-in-time recovery.
 - **Monitoring & Debug**: Sorgu ve kaynak izleme, hata loglama, performans denetimi.
-
-#### Versiyon Detayları
-
-- **v1.0.0 (Güncel)**: İlk kararlı sürüm, temel veritabanı işlemleri, connection pool, query/statement cache, temel güvenlik.
-- **v1.1.0 (Planlanan)**: Read/Write splitting, gelişmiş monitoring, circuit breaker, Redis cache, migration iyileştirmeleri.
-- **v1.2.0 (Planlanan)**: Otomatik sharding, distributed cache, GraphQL, real-time monitoring, async query.
-- **v1.3.0 (Planlanan)**: Schema validation, database proxy, query optimization engine, advanced security, cloud integration.
 
 ## 📦 Sürüm Bilgisi
 

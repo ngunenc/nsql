@@ -319,6 +319,32 @@ class OrmPortableTest extends PortableTestCase
         $this->assertSame(0, $this->db->table('p_vouchers')->count());
     }
 
+    public function test_unmatched_update_explains_track_exists(): void
+    {
+        $log = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nsql_orm_' . uniqid('', true) . '.log';
+        $previous = ini_set('error_log', $log);
+        try {
+            (new UntrackedVoucher($this->db, ['code' => 'yok-kod', 'label' => 'gizli']))->save();
+            $message = is_file($log) ? (string) file_get_contents($log) : '';
+        } finally {
+            ini_set('error_log', (string) $previous);
+            @unlink($log);
+        }
+
+        $this->assertStringContainsString('UntrackedVoucher', $message);
+        $this->assertStringContainsString('track_exists', $message);
+        $this->assertStringNotContainsString('yok-kod', $message);
+        $this->assertStringNotContainsString('gizli', $message);
+    }
+
+    public function test_unloaded_key_only_model_with_unknown_key_returns_false(): void
+    {
+        $voucher = new UntrackedVoucher($this->db, ['code' => 'yalniz-anahtar']);
+
+        $this->assertFalse($voucher->save());
+        $this->assertFalse($voucher->exists());
+    }
+
     public function test_unloaded_model_with_unchanged_values_still_saves(): void
     {
         (new Voucher($this->db, ['code' => 'ayni-kod', 'label' => 'x']))->save();

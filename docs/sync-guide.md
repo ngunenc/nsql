@@ -62,6 +62,27 @@ php scripts/sync_production.php --source=./ --target=/tmp/nsql-copy --dry-run
 
 Dosya yazılmaz; kopyalanacak öğe sayısı listelenir.
 
+## Eski dosyaları temizleme (`--clean`)
+
+Kopyalama tek başına hedefteki fazla dosyaları silmez: kaynakta kaldırılan bir sınıf hedefte kalır.
+`--clean`, kaynakta bulunmayan dosyaları **yalnızca hedefin `src/` dizininden** siler.
+
+```bash
+php scripts/sync_production.php --source=/path/dev/nsql --target=/path/prod/nsql --clean --dry-run
+php scripts/sync_production.php --source=/path/dev/nsql --target=/path/prod/nsql --clean
+cd /path/prod/nsql && composer dump-autoload
+```
+
+- Hedef `src/` içine sizin eklediğiniz dosyalar da silinir; önce `--dry-run` çıktısını okuyun.
+- `*.log` ve `.env*` dosyaları silinmez.
+- Kopyalamada hata olursa hiçbir şey silinmez.
+- Şu durumlarda reddedilir: kaynak ve hedef aynı veya iç içe, kaynak `src/` yok ya da boş,
+  hedef `src/` sembolik bağlantı veya
+  bir nsql kopyası değil (`database/Nsql.php` yok), `--direction=to-development`.
+
+Composer ile kurulumda (`composer update ngunenc/nsql`) paket dizini zaten yeniden oluşturulur;
+bu seçenek yalnızca elle kopyalanan kurulumlar içindir.
+
 ## Git ile (önerilen)
 
 ```bash

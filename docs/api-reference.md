@@ -50,7 +50,7 @@ Config::refresh(): void
 
 #### Not — Veritabanı ve yapılandırma anahtarları
 
-Veritabanı bilgileri `.env` içinde `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_CHARSET`, `DB_PORT`, `DB_DRIVER` olarak tanımlanır. Kodda `config::get('db_host')` kullanılır (içeride `DB_HOST` okunur). Sayısal ve boolean sabitler `config` sınıfının `public const` alanlarında tanımlıdır (ör. `config::default_chunk_size`).
+Veritabanı bilgileri `.env` içinde `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_CHARSET`, `DB_PORT`, `DB_DRIVER` olarak tanımlanır. Kodda `Config::get('db_host')` kullanılır (içeride `DB_HOST` okunur). Sayısal ve boolean sabitler `Config` sınıfının `public const` alanlarında tanımlıdır (ör. `Config::default_chunk_size`). Bağlantı bilgilerinin yerleşik varsayılanı yoktur (3.0): `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` (SQLite'ta yalnızca `DB_NAME`) eksikse `ConnectionException` fırlatılır.
 
 ### nsql Sınıfı
 
@@ -338,7 +338,7 @@ decrement(string $column, int|float $amount = 1, array $extra = [], bool $allow_
 get_query(): string
 ```
 
-`nsql::statement(string $sql, array $params = []): int` — yazma sorgusunu çalıştırıp etkilenen satır sayısını döndürür; hata durumunda her zaman `QueryException` (v1.9.0+).
+`Nsql::statement(string $sql, array $params = []): int` — yazma sorgusunu çalıştırıp etkilenen satır sayısını döndürür; hata durumunda her zaman `QueryException` (v1.9.0+).
 
 ### Örnek Kullanım
 
@@ -620,7 +620,7 @@ Yüklenmemiş, birincil anahtarı elle atanmış model (UUID, doğal anahtar):
 
 | Ayar | `save()` |
 |------|----------|
-| `ORM_TRACK_EXISTS=false` (2.x varsayılanı) | Anahtar doluysa UPDATE (eski davranış) |
+| `ORM_TRACK_EXISTS=false` (varsayılan) | Anahtar doluysa UPDATE; satır yoksa `false` döner ve nedeni loglanır |
 | `ORM_TRACK_EXISTS=true` veya modelde `protected ?bool $track_exists = true;` | INSERT (anahtar değeri korunur); `force_delete()` sonrası tekrar `save()` yeniden ekler |
 
 UPDATE hiçbir satırı etkilemediyse ve satır veritabanında yoksa `save()` `false` döner; INSERT'e düşülmez (önceki sürümlerde `true` dönüyordu). Bu, `ORM_TRACK_EXISTS=false` iken var olmayan bir anahtarla kaydedilen yüklenmemiş modeli ve satırı arada silinmiş yüklenmiş modeli kapsar. Değeri değişmeyen satır (MySQL'de "0 satır etkilendi") başarı sayılmaya devam eder. Elle atanmış anahtarlı yeni kayıt eklemek için `ORM_TRACK_EXISTS=true` kullanın.
@@ -843,7 +843,7 @@ Anahtarlar **büyük harf** yazılmalıdır. Tam liste için depodaki `.env.exam
 
 Pool anahtarları: `DB_MIN_CONNECTIONS` ile `MIN_CONNECTIONS` (ve benzer `DB_*` alias'ları) birbirinin yerine kullanılabilir.
 
-### Varsayılanlar (`config::default_values()`)
+### Varsayılanlar (`Config::default_values()`)
 
 | Anahtar | Default |
 |---------|---------|
@@ -852,8 +852,8 @@ Pool anahtarları: `DB_MIN_CONNECTIONS` ile `MIN_CONNECTIONS` (ve benzer `DB_*` 
 | `HEALTH_CHECK_INTERVAL` | `60` |
 | `CONNECTION_IDLE_TIMEOUT` | `600` |
 | `TRANSACTION_RETRY_ATTEMPTS` | `1` (`transaction()` için deadlock/lock wait'te toplam deneme) |
-| `THROW_ON_ERROR` | `false` (`true`: tüm sorgu metotları hata durumunda `QueryException`; v2.0.0'da varsayılan `true`, bkz. `UPGRADE.md`) |
-| `YIELD_UNBUFFERED` | `false` (`true`: `get_yield()` streaming; v2.0.0'da varsayılan `true`) |
+| `THROW_ON_ERROR` | `true` (sorgu metotları hata durumunda `QueryException`; `false` 1.x davranışı, bkz. `UPGRADE.md`) |
+| `YIELD_UNBUFFERED` | `true` (`get_yield()` streaming; `false` 1.x davranışı) |
 | `MEMORY_WARNING_RATIO` / `MEMORY_CRITICAL_RATIO` | `0.75` / `0.9` (`memory_limit` oranı) |
 | `MEMORY_LIMIT_WARNING` / `MEMORY_LIMIT_CRITICAL` | ayarsız (ayarlanırsa oran yerine mutlak byte) |
 | `CONNECTION_PING_IDLE_SECONDS` | `30` (bağlantı bu kadar saniye boşta kaldıysa sorgudan önce `SELECT 1`; aksi halde kopma 2006/2013 ile yakalanıp yeniden bağlanılır; negatif = hiç ping yok) |
@@ -862,7 +862,7 @@ Pool anahtarları: `DB_MIN_CONNECTIONS` ile `MIN_CONNECTIONS` (ve benzer `DB_*` 
 | `STATEMENT_CACHE_LIMIT` | `150` |
 | `MIN_CHUNK_SIZE` / `MAX_CHUNK_SIZE` | `200` / `15000` |
 
-Kaynak: `config` class constant'ları — tek doğruluk kaynağı (#27).
+Kaynak: `Config` class constant'ları — tek doğruluk kaynağı (#27).
 
 ```ini
 ENV=production
@@ -1005,7 +1005,7 @@ $reports = Nsql::connection('reporting');
 - Her isim için süreçte tek örnek tutulur (ilk kullanımda açılır); transaction, hata durumu ve statement cache bağlantılar arasında paylaşılmaz.
 - `add()` yapılmamış isimler ortamdan okunur: `DB_REPORTING_HOST`, `DB_REPORTING_NAME`, `DB_REPORTING_USER`, `DB_REPORTING_PASS`, `DB_REPORTING_PORT`, `DB_REPORTING_DRIVER`, `DB_REPORTING_CHARSET`. Tanımlı olmayan alanlar `DB_*` değerlerinden gelir; hiçbiri yoksa `InvalidArgumentException`.
 - `ConnectionManager::set($name, $nsql)` hazır örneği kaydeder, `purge($name)` bağlantıyı bırakır, `reset()` her şeyi sıfırlar.
-- `new nsql(...)` artık `port:` parametresi de alır.
+- `new Nsql(...)` artık `port:` parametresi de alır.
 
 ### Okuma/yazma ayrımı
 

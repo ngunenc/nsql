@@ -6,7 +6,7 @@
  * Kaynak ve hedef path zorunludur — placeholder yok.
  *
  * Kullanım:
- *   php scripts/sync_production.php --source=/path/dev --target=/path/prod [--dry-run]
+ *   php scripts/sync_production.php --source=/path/dev --target=/path/prod [--dry-run] [--clean]
  *   php scripts/sync_production.php --direction=to-production --target=/path/prod [--dry-run]
  *   NSQL_SYNC_SOURCE=... NSQL_SYNC_TARGET=... php scripts/sync_production.php --dry-run
  *
@@ -24,6 +24,7 @@ $options = getopt('', [
     'target:',
     'direction:',
     'dry-run',
+    'clean',
     'help',
 ]);
 
@@ -34,6 +35,7 @@ if (isset($options['help'])) {
 
 $project_root = dirname(__DIR__);
 $dry_run = isset($options['dry-run']);
+$clean = isset($options['clean']);
 
 [$source, $target] = resolve_paths($options, $project_root);
 
@@ -85,6 +87,15 @@ if (!$dry_run && !is_dir($target)) {
     exit(1);
 }
 
+// Silme geri alınamaz: hiçbir dosya yazılmadan önce koşullar denetlenir
+if ($clean) {
+    $refusal = clean_refusal($source, $target, $options['direction'] ?? null);
+    if ($refusal !== null) {
+        fwrite(STDERR, "Hata: --clean kullanılamaz: $refusal\n");
+        exit(1);
+    }
+}
+
 $synced_files = 0;
 $errors = [];
 
@@ -110,6 +121,20 @@ foreach ($sync_items as $item) {
     } else {
         $errors[] = "$item: {$result['error']}";
         echo "✗ $item senkronize edilemedi: {$result['error']}\n";
+    }
+}
+
+if ($clean) {
+    if ($errors !== []) {
+        echo "Kopyalama hatası olduğu için temizlik yapılmadı.\n";
+    } else {
+        $errors = clean_stale_files(
+            $source . DIRECTORY_SEPARATOR . 'src',
+            $target . DIRECTORY_SEPARATOR . 'src',
+            $exclude_patterns,
+            $dry_run
+        );
+        echo "Hedefte composer dump-autoload çalıştırın.\n";
     }
 }
 
@@ -175,13 +200,93 @@ function realpath_or_path(string $path): string
     return $resolved !== false ? $resolved : $path;
 }
 
+function clean_refusal(string $source, string $target, mixed $direction): ?string
+{
+    if ($direction === 'to-development') {
+        return 'to-development yönünde henüz yayınlanmamış dosyalar silinebilir';
+    }
+
+    $normalize = static function (string $path): string {
+        $path = rtrim(str_replace('\\', '/', realpath_or_path($path)), '/') . '/';
+
+        return PHP_OS_FAMILY === 'Windows' ? strtolower($path) : $path;
+    };
+    $from = $normalize($source);
+    $to = $normalize($target);
+    if (str_starts_with($from, $to) || str_starts_with($to, $from)) {
+        return 'kaynak ve hedef aynı veya iç içe';
+    }
+
+    $source_src = $source . DIRECTORY_SEPARATOR . 'src';
+    if (!is_dir($source_src) || glob($source_src . DIRECTORY_SEPARATOR . '*') === []) {
+        return 'kaynak src/ yok veya boş';
+    }
+    $target_src = $target . DIRECTORY_SEPARATOR . 'src';
+    if (is_link($target_src)) {
+        return 'hedef src/ sembolik bağlantı';
+    }
+    // Yanlış --target başka bir uygulamanın src/ dizinini silmesin
+    if (is_dir($target_src) && !is_file($target_src . '/database/Nsql.php') && !is_file($target_src . '/database/nsql.php')) {
+        return 'hedef src/ bir nsql kopyası değil (database/Nsql.php yok)';
+    }
+
+    return null;
+}
+
+/**
+ * Kaynakta bulunmayan dosyaları hedef src/ altından siler; sembolik bağlantılar izlenmez.
+ *
+ * @param list<string> $exclude_patterns bu desenlere uyan dosyalar silinmez
+ * @return list<string> hatalar
+ */
+function clean_stale_files(string $source, string $target, array $exclude_patterns, bool $dry_run): array
+{
+    if (!is_dir($target)) {
+        return [];
+    }
+
+    $errors = [];
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($target, RecursiveDirectoryIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+
+    foreach ($iterator as $file) {
+        $relative_path = substr($file->getPathname(), strlen($target) + 1);
+        if (file_exists($source . DIRECTORY_SEPARATOR . $relative_path)) {
+            continue;
+        }
+
+        if ($file->isDir() && !$file->isLink()) {
+            // Yalnızca boşalan dizin kaldırılır
+            if (!$dry_run && count(scandir($file->getPathname()) ?: []) === 2) {
+                @rmdir($file->getPathname());
+            }
+            continue;
+        }
+
+        foreach ($exclude_patterns as $pattern) {
+            if (fnmatch($pattern, $file->getFilename())) {
+                continue 2;
+            }
+        }
+
+        echo ($dry_run ? 'Silinecek: src/' : 'Silindi: src/') . str_replace('\\', '/', $relative_path) . "\n";
+        if (!$dry_run && !@unlink($file->getPathname())) {
+            $errors[] = "src/$relative_path: silinemedi";
+        }
+    }
+
+    return $errors;
+}
+
 function print_help(): void
 {
     echo <<<HELP
 nsql dizin senkronizasyon script'i
 
 Kullanım:
-  php scripts/sync_production.php --source=DIR --target=DIR [--dry-run]
+  php scripts/sync_production.php --source=DIR --target=DIR [--dry-run] [--clean]
   php scripts/sync_production.php --direction=to-production --target=DIR [--dry-run]
   php scripts/sync_production.php --direction=to-development --source=DIR [--dry-run]
 
@@ -191,6 +296,7 @@ Seçenekler:
   --direction=to-production    Kaynak=bu repo, hedef=NSQL_PRODUCTION_PATH / --target
   --direction=to-development   Kaynak=NSQL_PRODUCTION_PATH / --source, hedef=bu repo
   --dry-run                    Simülasyon; dosya yazılmaz
+  --clean                      Kaynakta olmayan dosyaları hedef src/ altından siler
   --help                       Bu yardım
 
 Ortam:
@@ -272,7 +378,8 @@ function sync_file(string $source, string $target, bool $dry_run): array
     }
 
     if (!$dry_run && file_exists($target)) {
-        if (filemtime($source) <= filemtime($target) && filesize($source) === filesize($target)) {
+        // Zaman damgası güvenilmez: boyutu aynı, hedefi daha yeni bir dosya da farklı olabilir
+        if (is_file($target) && filesize($source) === filesize($target) && hash_file('sha256', $source) === hash_file('sha256', $target)) {
             return ['success' => true, 'count' => 0];
         }
     }

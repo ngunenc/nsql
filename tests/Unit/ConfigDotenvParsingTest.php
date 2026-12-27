@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
  */
 class ConfigDotenvParsingTest extends TestCase
 {
-    private const ENV_KEYS = ['NSQL_T_HOST', 'ENV_OVERRIDES_DOTENV'];
+    private const ENV_KEYS = ['NSQL_T_HOST', 'ENV_OVERRIDES_DOTENV', 'DB_T_HOST', 'DB_T_NAME'];
 
     private string $tempRoot;
 
@@ -88,6 +88,58 @@ class ConfigDotenvParsingTest extends TestCase
         $this->write_env("NSQL_T_HOST=from-dotenv\n");
 
         $this->assertSame('from-dotenv', Config::get('NSQL_T_HOST'));
+    }
+
+    private function captured_log(callable $action): string
+    {
+        $log = $this->tempRoot . DIRECTORY_SEPARATOR . 'php_error.log';
+        $previous = ini_set('error_log', $log);
+        try {
+            $action();
+
+            return is_file($log) ? (string) file_get_contents($log) : '';
+        } finally {
+            ini_set('error_log', (string) $previous);
+            if (is_file($log)) {
+                unlink($log);
+            }
+        }
+    }
+
+    public function test_conflicting_db_variable_is_reported_without_values(): void
+    {
+        putenv('DB_T_HOST=gizli-env');
+        putenv('DB_T_NAME=ayni');
+
+        $log = $this->captured_log(function (): void {
+            $this->write_env("DB_T_HOST=gizli-dosya\nDB_T_NAME=ayni\n");
+            Config::get('DB_T_HOST');
+        });
+
+        $this->assertStringContainsString('DB_T_HOST', $log);
+        $this->assertStringContainsString('.env değeri kullanılıyor', $log);
+        $this->assertStringNotContainsString('DB_T_NAME', $log);
+        $this->assertStringNotContainsString('gizli', $log);
+    }
+
+    #[DataProvider('explicit_choices')]
+    public function test_explicit_precedence_choice_silences_the_report(string $choice): void
+    {
+        putenv('ENV_OVERRIDES_DOTENV=' . $choice);
+        putenv('DB_T_HOST=gizli-env');
+
+        $log = $this->captured_log(function (): void {
+            $this->write_env("DB_T_HOST=gizli-dosya\n");
+            Config::get('DB_T_HOST');
+        });
+
+        $this->assertSame('', $log);
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function explicit_choices(): array
+    {
+        return ['true' => ['true'], 'false' => ['false']];
     }
 
     public function test_environment_wins_when_enabled(): void

@@ -16,11 +16,17 @@ Config::set_project_root(dirname(__DIR__));
 // Ortam
 Config::set_environment(getenv('ENV') ?: 'development');
 
-// Bağlantı bilgileri (.env veya varsayılanlar)
-$db_host = Config::get('db_host', 'localhost');
-$db_name = Config::get('db_name', 'nsql');
-$db_user = Config::get('db_user', 'root');
-$db_pass = Config::get('db_pass', '');
+// Bağlantı bilgileri (.env / ortam değişkeni; yerleşik varsayılan yoktur)
+foreach (['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASS'] as $key) {
+    if (! Config::has($key)) {
+        fwrite(STDERR, "Hata: {$key} tanımlı değil (.env veya ortam değişkeni).\n");
+        exit(1);
+    }
+}
+$db_host = Config::get('db_host');
+$db_name = Config::get('db_name');
+$db_user = Config::get('db_user');
+$db_pass = Config::get('db_pass');
 $db_charset = Config::get('db_charset', 'utf8mb4');
 
 // DSN

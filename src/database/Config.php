@@ -63,7 +63,7 @@ class Config
     public const orm_table_naming = 'inflector'; // 'legacy': BlogPost → blogposts (1.x davranışı)
     public const encryption_allow_v1 = true; // false: Encryption v1 (<= 1.5.22) biçimini çözmez
     public const migration_lock_timeout = 60; // migrate/rollback eşzamanlılık kilidi için bekleme (saniye)
-    public const orm_track_exists = false; // true: save() INSERT/UPDATE kararını yüklenmiş olmaya göre verir (3.0 varsayılanı)
+    public const orm_track_exists = false; // true: save() INSERT/UPDATE kararını yüklenmiş olmaya göre verir
     public const orm_strict_assignment = false; // true: $model->alan = ... fillable dışı alanda InvalidArgumentException
     public const auto_adjust_chunk_size = true;
     public const min_chunk_size = 200; // 100 → 200 (daha büyük minimum chunk)
@@ -139,7 +139,7 @@ class Config
 
     /**
      * Açıkça production ilan edilmiş ortamda güvensiz veritabanı kimlik bilgisini reddeder: boş kullanıcı
-     * veya `root` + boş parola (DB_USER / DB_PASS ayarlanmadığında düşülen varsayılanlar). Parolasız ama
+     * veya `root` + boş parola. Parolasız ama
      * adlandırılmış kullanıcı (PostgreSQL peer/trust, soket) kabul edilir.
      * Bilinçli kullanım için: `DB_ALLOW_INSECURE_CREDENTIALS=true`.
      *
@@ -500,6 +500,7 @@ class Config
             $line_number = 0;
             $max_lines = 10000; // Güvenlik: maksimum satır sayısı (dosya boyutu kontrolü)
             $env_wins = self::env_overrides_dotenv();
+            $conflicts = [];
 
             while (($line = fgets($handle)) !== false && $line_number < $max_lines) {
                 $line_number++;
@@ -510,13 +511,28 @@ class Config
 
                 [$key, $value, $quoted] = $parsed;
 
+                $real = getenv($key);
+                if ($real !== false && $real !== $value && str_starts_with($key, 'DB_')) {
+                    $conflicts[] = $key;
+                }
+
                 // ENV_OVERRIDES_DOTENV=true: gerçek ortam değişkeni .env değerine üstün gelir (#93)
-                if ($env_wins && getenv($key) !== false) {
+                if ($env_wins && $real !== false) {
                     continue;
                 }
 
                 // Tırnaklı değer olduğu gibi string kalır (ör. DB_PASS="0123")
                 self::$config[$key] = $quoted ? $value : self::cast_value($value, $key);
+            }
+
+            // Hangi veritabanına bağlanıldığı sessizce değişmesin (yalnızca anahtar adları yazılır)
+            // Öncelik açıkça seçilmişse (true / false) bilinçli tercihtir; her istekte log yazılmaz
+            if ($conflicts !== [] && getenv('ENV_OVERRIDES_DOTENV') === false) {
+                error_log(
+                    'Config: ortam değişkeni ile .env farklı: ' . implode(', ', $conflicts) . '; '
+                    . '.env değeri kullanılıyor. Uyarıyı kapatmak için ENV_OVERRIDES_DOTENV ortam değişkenini '
+                    . 'true veya false olarak açıkça verin.'
+                );
             }
 
             // Maksimum satır sayısı aşıldıysa uyar
@@ -577,7 +593,9 @@ class Config
 
     /**
      * ENV_OVERRIDES_DOTENV yalnızca gerçek ortam değişkeninden okunur (.env kendi önceliğini belirleyemez).
-     * 2.x varsayılanı false (.env üstün); 3.0'da true olması planlanıyor.
+     * Varsayılan false (.env üstün): sistemde kalmış bir DB_* değişkeni uygulamayı başka veritabanına
+     * bağlamasın. Docker / K8s / CI için true yapın. Değişken hiç verilmemişse farklı olan DB_*
+     * anahtarları loglanır.
      */
     private static function env_overrides_dotenv(): bool
     {
@@ -615,11 +633,8 @@ class Config
     {
         return [
             // DB
-            // DB_PORT / DB_CHARSET burada yok: varsayılanı sürücü belirler (mysql 3306/utf8mb4, pgsql 5432/UTF8)
-            'DB_HOST' => 'localhost',
-            'DB_NAME' => 'nsql',
-            'DB_USER' => 'root',
-            'DB_PASS' => '',
+            // DB_HOST / DB_NAME / DB_USER / DB_PASS burada yok: yerleşik veritabanı bilgisi kullanılmaz,
+            // eksikse nsql bağlanmadan hata verir. DB_PORT / DB_CHARSET varsayılanını sürücü belirler.
             'DB_DRIVER' => 'mysql',
 
             // PDO/options

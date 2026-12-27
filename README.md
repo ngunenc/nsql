@@ -9,7 +9,7 @@
 - Akıcı (fluent) sorgu arayüzü
 - Otomatik bağlantı yönetimi 
 - Transaction desteği
-- İsimlendirilmiş çoklu bağlantı (`nsql::connection('reporting')`) ve okuma/yazma ayrımı (replica)
+- İsimlendirilmiş çoklu bağlantı (`Nsql::connection('reporting')`) ve okuma/yazma ayrımı (replica)
 - Migration sistemi
 
 ### Güvenlik
@@ -56,13 +56,13 @@ composer require ngunenc/nsql:^2.9.0 --prefer-dist
 
 > **Öneri**: Her zaman `--prefer-dist` kullanın (zip kurulumu). Source/VCS kurulumunda `vendor/ngunenc/nsql` bir git kopyası olur; paket içine yazılan dosyalar Composer update’i bozar.
 
-> 📖 **Kullanım ve .env**: [docs/kullanim-klavuzu.md](docs/kullanim-klavuzu.md) — vendor kurulumunda `config::set_project_root(__DIR__)` veya `NSQL_PROJECT_ROOT` kullanın.
+> 📖 **Kullanım ve .env**: [docs/kullanim-klavuzu.md](docs/kullanim-klavuzu.md) — vendor kurulumunda `Config::set_project_root(__DIR__)` veya `NSQL_PROJECT_ROOT` kullanın.
 
 VCS kurulumu, sorun giderme ve tüm `.env` seçenekleri: [docs/kurulum.md](docs/kurulum.md).
 
 ## 🚀 Hızlı Başlangıç
 
-`.env.example` dosyasını uygulama kökünüze `.env` olarak kopyalayıp bağlantı bilgilerini girin:
+`.env.example` dosyasını uygulama kökünüze `.env` olarak kopyalayıp bağlantı bilgilerini girin (yerleşik varsayılan yoktur; eksik ayar `ConnectionException` verir):
 
 ```env
 DB_HOST=localhost

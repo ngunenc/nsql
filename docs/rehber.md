@@ -1046,7 +1046,7 @@ $user->set_attribute('role', 'editor');
 - `$fillable` boşsa constructor, `fill()` ve `$model->alan = ...` hiçbir alanı atamaz. Alternatif: `$fillable` boş bırakıp `protected array $guarded = ['id', 'is_admin'];` — guarded dışındaki her alan atanabilir (varsayılan `['*']`).
 - Tablo ve kolon adları yalnızca harf, rakam ve `_` içerebilir; aksi halde `InvalidArgumentException`. Aynı doğrulama `batch_insert()` / `batch_update()` için de geçerli (`$db->quote_identifier()`).
 - `hidden` yalnızca `to_array()` / `to_json()` çıktısını etkiler.
-- `$db` verilmezse `nsql::connection()` (varsayılan isimlendirilmiş bağlantı) kullanılır.
+- `$db` verilmezse `Nsql::connection()` (varsayılan isimlendirilmiş bağlantı) kullanılır.
 
 #### İlişkiler, casting ve soft delete (v1.12.0+)
 
