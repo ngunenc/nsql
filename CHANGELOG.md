@@ -6,6 +6,15 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-27
+
+### Added
+- `QueryBuilder::cursor_paginate()`: OFFSET ve COUNT kullanmayan, ileri yönlü imleçli sayfalama.
+- ORM: `Model::paginate()` ve `Model::cursor_paginate()` (soft delete, scope ve `with` desteğiyle).
+
+### Dikkat
+- `Model` alt sınıfınızda `paginate` veya `cursor_paginate` adlı bir metod, `QueryBuilder` alt sınıfınızda `cursor_paginate` varsa adını değiştirin.
+
 ## [3.1.0] - 2026-12-27
 
 ### Added

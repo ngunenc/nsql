@@ -318,6 +318,8 @@ exists(): bool
 pluck(string $column, ?string $key = null): array
 value(string $column): mixed              // ilk satırın değeri, yoksa null
 paginate(int $per_page = 15, int $page = 1): array  // {data, total, per_page, current_page, last_page}
+cursor_paginate(int $per_page = 15, ?string $cursor = null, string $column = 'id', string $direction = 'ASC', ?string $tiebreaker = null): array
+// {data, per_page, next_cursor, has_more} (v3.2+)
 
 // Yazma işlemleri (v1.9.0+) — table() ile düz tablo gerekir; JOIN/UNION/GROUP/ORDER/LIMIT desteklenmez.
 // Hata durumunda THROW_ON_ERROR'dan bağımsız olarak QueryException fırlatılır.
@@ -609,6 +611,24 @@ Model::eager_load(array $models, string ...$relations): array
 $posts = Post::get(null, $db, with: ['author.profile']);
 $author->load('posts.comments');
 ```
+
+### Sayfalama (v3.2+)
+
+```php
+$page = Post::paginate(20, 2, fn ($q) => $q->order_by('id'), with: ['author']);
+$page['data'];       // list<Post>
+$page['last_page'];  // toplam sayfa
+
+// İmleçli sayfalama: büyük tablolarda sabit maliyet, eklenen/silinen satırlar kaymaya yol açmaz
+$first = Post::cursor_paginate(20, column: 'created_at', direction: 'DESC');
+$next = Post::cursor_paginate(20, $first['next_cursor'], column: 'created_at', direction: 'DESC');
+```
+
+- Yalnızca ileri yön; `next_cursor` son sayfada `null`. İmleci aynı filtre, kolon ve yönle kullanın.
+- Sıralama kolonları NULL içermemeli ve `select()` listesinde bulunmalı; sorguda `order_by`, `limit`, `offset`, `union` kullanılamaz.
+- `QueryBuilder`'da `$column` benzersiz değilse benzersiz bir `$tiebreaker` verin, yoksa eşit değerli satırlar atlanır. `Model::cursor_paginate()` birincil anahtarı kendisi ekler.
+- İmleç istemciden gelir: imzalı ya da gizli değildir, sıralama kolonlarının son değerlerini okunabilir biçimde taşır. Gizli bir kolona göre sayfalamayın. Bozuk imleç `InvalidArgumentException` verir; tipi kolonla uyuşmayan değer sürücüye göre `QueryException` verebilir.
+- `per_page`, `PAGINATE_MAX_PER_PAGE` ile sınırlanır.
 
 ### Çoktan çoğa: `belongs_to_many` (v3.1+)
 
