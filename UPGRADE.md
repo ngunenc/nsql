@@ -6,6 +6,9 @@ Kod değişikliği gerekmez. Davranış değişiklikleri:
 
 - `Validator` `integer` kuralı negatif tamsayı metnini (`"-5"`) kabul eder.
 - Birden çok tabloyu okuyan sorgunun cache süresi artık tabloların en kısa TTL'idir.
+- CLI bilinmeyen seçenekte hata verir (çıkış kodu 1). `vendor/bin/nsql` çağıran betiklerdeki fazladan seçenekleri kaldırın.
+- `get_yield()` / `get_chunk()` döngüleri `gc_collect_cycles()` çağırmaz; döngüsel başvuru üreten uzun akışlarda gerekiyorsa kendiniz çağırın.
+- `scripts/sync_production.php` kopyalama hatasında 1 koduyla çıkar.
 
 3.0'da kaldırılacak (2.9'da `@deprecated` işaretli):
 

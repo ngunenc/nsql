@@ -6,6 +6,37 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-27
+
+### Dikkat: davranış değişiklikleri
+- CLI (`vendor/bin/nsql`): komutun tanımadığı seçenek artık hatadır (çıkış kodu 1). Önceden sessizce yok sayılıyordu; örneğin `migrate --dry-run` gerçek migration çalıştırıyordu.
+- Birden çok tabloyu okuyan sorgunun cache süresi, tabloların en kısa TTL'idir (önceden ilk eşleşen tablonun TTL'i).
+- `Validator` `integer` kuralı negatif tamsayı metnini (`"-5"`) kabul eder.
+- `get_yield()` / `get_chunk()` döngüleri `gc_collect_cycles()` çağırmaz.
+- `scripts/sync_production.php` kopyalama veya klasör oluşturma başarısız olursa hataları listeler ve 1 koduyla çıkar.
+
+### Added
+- `QueryBuilder::sum()`, `avg()`, `min()`, `max()`. `sum()` sayısal olmayan sonuçta `UnexpectedValueException` fırlatır.
+- CLI: `migrate --dry-run`, `migrate:rollback --step=N`, `key:generate`, `cache:clear`; `--help` her konumda yardımı gösterir.
+- `BulkCacheAdapterInterface` (isteğe bağlı); `RedisAdapter` uygular ve PSR-16 `getMultiple()` tek `MGET` ile okur.
+- `CacheTrait::has_pending_cache_invalidation()`.
+- `docs/kurulum.md`, `docs/rehber.md` ve kullanım kılavuzunda "Büyük veride hangi yöntem?" tablosu.
+
+### Changed
+- Redis bağlantısı başarısız olursa 5 saniye boyunca yeniden denenmez.
+- README kısaltıldı; 1.5.0 ve öncesi sürüm geçmişi bu dosyanın sonuna taşındı.
+- Composer paketine `README.md` ve `.env.example` dahildir.
+- `composer test` başarısızlıkta ikinci bir `phpunit` çalıştırmaz.
+- CI: `composer audit`, MariaDB ve Docker build işleri eklendi.
+
+### Fixed
+- `MigrationManager`: tek migration durumu en son kaydı döndürür.
+- Docker build: `libpq-dev` / `libsqlite3-dev` eklendi; compose dosyalarındaki geçersiz `version` ve `target` kaldırıldı.
+- Dokümanlardaki yanlış metot adları ve imzalar (`Nsql::csrf_token()`, `validate_csrf`, denetim kaydı örneği).
+
+### Deprecated (3.0'da kaldırılacak)
+- `ErrorHandlingTrait` yardımcıları, `begin_transaction()` / `commit_transaction()` / `rollback_transaction()`, `SecurityManager` regex SQL kontrolleri, `preload_query()`, `warm_cache_for_table()`, `warm_cache_all_tables()`. Karşılıkları: [UPGRADE.md](UPGRADE.md).
+
 ## [2.8.2] - 2026-12-27
 
 ### Security
