@@ -6,6 +6,15 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-27
+
+### Added
+- Şema oluşturucu (`nsql\database\schema\SchemaBuilder`, migration'larda `$this->schema()`): `create`, `table`, `drop`, `drop_if_exists`, `rename`; kolon ekleme, `change()`, silme, yeniden adlandırma ve indeks ekleme/silme (MySQL/MariaDB, PostgreSQL, SQLite).
+
+### Dikkat
+- `BaseMigration` alt sınıfınızda `schema` adlı bir metod varsa adını değiştirin.
+- SQLite'ta `change()` tabloyu yeniden kurar; yabancı anahtarlar açıkken referans verilen tablo için migration'da `within_transaction(): false` gerekir (bkz. API referansı, Şema oluşturucu).
+
 ## [3.2.0] - 2026-12-27
 
 ### Added

@@ -1,6 +1,6 @@
 {
 	"name": "ngunenc/nsql",
-	"description": "Modern PHP PDO veritabanı kütüphanesi (nsql) v3.2.0",
+	"description": "Modern PHP PDO veritabanı kütüphanesi (nsql) v3.3.0",
 	"type": "library",
 	"license": "MIT",
 	"authors": [

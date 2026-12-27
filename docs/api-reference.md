@@ -512,6 +512,52 @@ vendor/bin/nsql cache:clear                  # redis/memcached query cache'ini g
 
 Tanınmayan ya da komuta ait olmayan seçenek hata verir (çıkış kodu 1) ve komut çalışmaz. `cache:clear` yalnızca yapılandırılmış veritabanı bağlantısına ait kayıtları geçersiz kılar; `memory` sürücüsünde temizlenecek paylaşılan store yoktur.
 
+## 🏗 Şema oluşturucu (v3.3+)
+
+Migration içinde `$this->schema()`, dışında `new SchemaBuilder($db)`.
+
+```php
+$this->schema()->create('posts', function (TableBlueprint $t) {
+    $t->id();                                   // otomatik artan BIGINT birincil anahtar
+    $t->foreign_id('author_id');                // BIGINT
+    $t->string('title', 200);
+    $t->datetime('created_at')->default('CURRENT_TIMESTAMP');
+    $t->index(['author_id', 'created_at']);
+    $t->foreign('author_id', 'authors', on_delete: 'cascade');
+});
+
+$this->schema()->table('posts', function (TableBlueprint $t) {
+    $t->string('slug', 100)->nullable();        // ekle
+    $t->string('title', 300)->change();         // tanımın tamamını verin
+    $t->rename_column('author_id', 'writer_id');
+    $t->drop_index(['author_id', 'created_at']);
+    $t->unique('slug');
+});
+```
+
+| Metod | Açıklama |
+|-------|----------|
+| `create($table, $fn)` / `table($table, $fn)` | Oluşturur / değiştirir |
+| `drop($table)`, `drop_if_exists($table)`, `rename($from, $to)` | Tablo işlemleri |
+| Kolonlar | `id`, `foreign_id`, `integer`, `string` (255), `text`, `boolean`, `decimal` (10,2), `float`, `date`, `datetime`, `time`, `json`, `binary`; `nullable()`, `default()`, `change()` |
+| Kısıt ve indeks | `primary`, `unique`, `index`, `foreign` (`primary` ve `foreign` yalnızca `create` içinde) |
+| Silme ve adlandırma | `drop_column`, `rename_column`, `drop_index`, `drop_unique`, `drop_index_named` |
+
+- `default('CURRENT_TIMESTAMP' | 'CURRENT_DATE' | 'CURRENT_TIME')` yalnızca tarih/saat kolonlarında ifadedir, diğerlerinde sabit metindir. MySQL'de `text`, `json`, `binary` varsayılan alamaz.
+- Var olan tabloya eklenen `NOT NULL` kolon varsayılan ister.
+- İndeks adı `tablo_kolonlar_index` (benzersizde `_unique`) biçimindedir; tablo ya da kolon yeniden adlandırılınca **değişmez**, eski indeksi `drop_index_named()` ile silin.
+- MySQL DDL'de örtük commit yapar: yarıda kalan `table()` geri alınmaz. `change()` (`MODIFY COLUMN`) kolonun yorumunu ve collation'ını korumaz.
+- PostgreSQL'de örtük dönüşemeyen tip değişimi hata verir.
+
+### SQLite
+
+- `change()` tabloyu yeniden kurar: veri, rowid, `AUTOINCREMENT` sayacı, indeksler, trigger'lar, view'lar, tablo düzeyi kısıtlar ve diğer kolonlar korunur.
+- Korunamayacağı için reddedilenler: birincil anahtar kolonu; kendi tanımında `UNIQUE`, `CHECK`, `REFERENCES`, `COLLATE`, `ON CONFLICT` ya da üretilen (`GENERATED` / `AS`) ifade bulunan kolon; sanal tablo.
+- Yabancı anahtarlar açıkken başka bir tablonun (ya da kendisinin) referans verdiği tablo açık transaction içinde kurulamaz. Migration `within_transaction(): false` döndürmelidir (`down()` için de geçerli); bu durumda migration adımları ile günlük kaydı birlikte atomik değildir.
+- SQLite yeni tipe dönüşemeyen değeri hata vermeden olduğu gibi saklar (diğer sürücüler hata verir).
+- `drop_column` SQLite 3.35+ ister.
+- Yabancı anahtarlar açıkken üst tabloyu `drop()` etmek `ON DELETE CASCADE` ile çocuk satırları siler.
+
 ## 🧾 Şema Doğrulama (v2.1.0+)
 
 Beklenen tablo/kolon yapısını PHP ile tanımlayıp canlı veritabanıyla karşılaştırır. Şema oluşturmaz veya değiştirmez; yalnızca farkları raporlar.
