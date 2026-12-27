@@ -38,6 +38,12 @@ Sırayla, her adım kendi başına yayımlanabilir olacak şekilde:
 
 Her adımda: public API değişmez, `tests/Unit/NsqlStructureTest.php` sınırları korunur, davranış testleri (portable + integration) değişmeden geçer.
 
+## Uygulama notu (3.0.0)
+
+- `StatementCache`, `QueryCache` (+ `TableExtractor`) ve `ReadWriteRouter` ayrı sınıflardır; `Nsql` bunları alan olarak tutar, public API değişmedi.
+- `ReadWriteRouter` yalnızca durum ve karar taşır (replica ayarı, sticky mod, okuma sorgusu tespiti). Reader örneğinin açılması, durum aktarımı ve primary'ye geri dönüş `ReadWriteSplitTrait`'te kaldı: `Nsql`'in `private` alanlarına bağlıdır.
+- `QueryExecutor` arayüzü ve `Streamer` yapılmadı. Arayüz, bugün `private` olan yürütme metotlarını `public` yapmayı gerektirir; streaming tek bir bayrak dışında durum taşımadığından ayırmanın kazancı bu maliyeti karşılamıyor. `StreamingTrait` olduğu gibi kalır.
+
 ## Sonuçlar
 
 - Kazanç: bileşenler `Nsql` olmadan test edilir; özel alanlara çapraz erişim derleyici/PHPStan tarafından engellenir.
