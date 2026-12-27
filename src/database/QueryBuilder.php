@@ -2,6 +2,9 @@
 
 namespace nsql\database;
 
+use nsql\database\sql\IdentifierCompiler;
+use nsql\database\sql\SqlRenderer;
+
 /**
  * Akıcı SELECT sorgu oluşturucu.
  *
@@ -22,9 +25,8 @@ class QueryBuilder
 {
     use traits\ParamTypeTrait;
 
-    private const AGGREGATES = 'COUNT|SUM|AVG|MIN|MAX|GROUP_CONCAT';
-
     private Nsql $db;
+    private IdentifierCompiler $identifiers;
 
     /** @var list<string|array> Sorgu parçası: SQL metni, değer, subquery veya raw */
     private array $table = [];
@@ -67,6 +69,7 @@ class QueryBuilder
     public function __construct(Nsql $db)
     {
         $this->db = $db;
+        $this->identifiers = new IdentifierCompiler($db);
         $this->allow_empty_string = (bool) Config::get('query_builder_allow_empty_string', true);
     }
 
@@ -88,44 +91,12 @@ class QueryBuilder
      */
     public function table(string $table): self
     {
-        [$name, $alias] = $this->split_alias($table);
-        $this->table = [$this->compile_table_reference($table)];
+        [$name, $alias] = $this->identifiers->split_alias($table);
+        $this->table = [$this->identifiers->table_reference($table)];
         $this->table_name = $name;
         $this->table_alias = $alias;
 
         return $this;
-    }
-
-    /**
-     * `ad`, `ad AS takma_ad` veya `ad takma_ad` → [ad, takma_ad|null].
-     *
-     * @return array{0: string, 1: string|null}
-     */
-    private function split_alias(string $reference): array
-    {
-        if (preg_match('/^\s*(\S+)\s+(?:AS\s+)?(\S+)\s*$/i', $reference, $m)) {
-            return [$m[1], $this->unquote($m[2])];
-        }
-
-        return [trim($reference), null];
-    }
-
-    /**
-     * Tablo referansını (isteğe bağlı takma adla) doğrular ve quote eder.
-     */
-    private function compile_table_reference(string $reference): string
-    {
-        [$name, $alias] = $this->split_alias($reference);
-        $compiled = $this->compile_reference($name);
-        if ($alias === null) {
-            return $compiled;
-        }
-
-        try {
-            return $compiled . ' AS ' . $this->db->quote_identifier($alias);
-        } catch (\InvalidArgumentException $e) {
-            throw new \InvalidArgumentException('Geçersiz tablo takma adı: ' . $this->excerpt($reference), 0, $e);
-        }
     }
 
     /**
@@ -163,7 +134,7 @@ class QueryBuilder
             $this->columns[] = match (true) {
                 $column instanceof QueryBuilder => $this->subquery_part($column),
                 $column instanceof RawExpression => [$this->raw_part($column->sql, $column->bindings)],
-                default => [$this->compile_column((string) $column, true)],
+                default => [$this->identifiers->column((string) $column, true)],
             };
         }
 
@@ -272,7 +243,7 @@ class QueryBuilder
         };
 
         return [
-            $this->compile_column($column) . ($not ? ' NOT LIKE ' : ' LIKE '),
+            $this->identifiers->column($column) . ($not ? ' NOT LIKE ' : ' LIKE '),
             ['kind' => 'value', 'value' => $pattern, 'type' => \PDO::PARAM_STR],
             " ESCAPE '!'",
         ];
@@ -421,7 +392,7 @@ class QueryBuilder
     private function between(string $column, mixed $min, mixed $max, bool $not): self
     {
         $this->add_where([
-            $this->compile_column($column) . ($not ? ' NOT BETWEEN ' : ' BETWEEN '),
+            $this->identifiers->column($column) . ($not ? ' NOT BETWEEN ' : ' BETWEEN '),
             $this->value_part($column, $min),
             ' AND ',
             $this->value_part($column, $max),
@@ -470,7 +441,7 @@ class QueryBuilder
      */
     public function where_in(string $column, array $values): self
     {
-        $this->add_where($this->in_part($this->compile_column($column), $values, false));
+        $this->add_where($this->in_part($this->identifiers->column($column), $values, false));
 
         return $this;
     }
@@ -482,21 +453,21 @@ class QueryBuilder
      */
     public function where_not_in(string $column, array $values): self
     {
-        $this->add_where($this->in_part($this->compile_column($column), $values, true));
+        $this->add_where($this->in_part($this->identifiers->column($column), $values, true));
 
         return $this;
     }
 
     public function where_null(string $column): self
     {
-        $this->add_where([$this->compile_column($column) . ' IS NULL']);
+        $this->add_where([$this->identifiers->column($column) . ' IS NULL']);
 
         return $this;
     }
 
     public function where_not_null(string $column): self
     {
-        $this->add_where([$this->compile_column($column) . ' IS NOT NULL']);
+        $this->add_where([$this->identifiers->column($column) . ' IS NOT NULL']);
 
         return $this;
     }
@@ -527,7 +498,7 @@ class QueryBuilder
             throw new \InvalidArgumentException("where_column() için karşılaştırma operatörü gerekli: {$operator}");
         }
 
-        $this->add_where([$this->compile_column($first) . " {$op} " . $this->compile_column($second)]);
+        $this->add_where([$this->identifiers->column($first) . " {$op} " . $this->identifiers->column($second)]);
 
         return $this;
     }
@@ -587,7 +558,7 @@ class QueryBuilder
     public function where_in_subquery(string $column, QueryBuilder $subquery, bool $not = false): self
     {
         $operator = $not ? 'NOT IN' : 'IN';
-        $this->add_where([$this->compile_column($column) . " $operator ", ...$this->subquery_part($subquery)]);
+        $this->add_where([$this->identifiers->column($column) . " $operator ", ...$this->subquery_part($subquery)]);
 
         return $this;
     }
@@ -619,7 +590,7 @@ class QueryBuilder
      */
     public function order_by(string $column, string $direction = 'ASC'): self
     {
-        $this->order_by[] = $this->compile_column($column) . ' ' . $this->normalize_direction($direction);
+        $this->order_by[] = $this->identifiers->column($column) . ' ' . $this->normalize_direction($direction);
 
         return $this;
     }
@@ -640,7 +611,7 @@ class QueryBuilder
     public function group_by(string ...$columns): self
     {
         foreach ($columns as $column) {
-            $this->group_by[] = $this->compile_column($column);
+            $this->group_by[] = $this->identifiers->column($column);
         }
 
         return $this;
@@ -728,7 +699,7 @@ class QueryBuilder
 
             $table_part = $this->subquery_part($table, $alias);
         } else {
-            $table_part = [$this->compile_table_reference($table)];
+            $table_part = [$this->identifiers->table_reference($table)];
         }
 
         $this->validate_join_type($type);
@@ -757,7 +728,7 @@ class QueryBuilder
         $this->joins[] = [
             'type' => $type,
             'table' => $table_part,
-            'condition' => $this->compile_reference($first) . " $operator " . $this->compile_reference($second),
+            'condition' => $this->identifiers->reference($first) . " $operator " . $this->identifiers->reference($second),
         ];
 
         return $this;
@@ -790,7 +761,7 @@ class QueryBuilder
     {
         $this->joins[] = [
             'type' => 'CROSS',
-            'table' => [$this->compile_table_reference($table)],
+            'table' => [$this->identifiers->table_reference($table)],
             'condition' => null,
         ];
 
@@ -892,11 +863,11 @@ class QueryBuilder
         // Dış sorguda iç sorgunun tablo adı görünmez: yalnızca kolon adı kalır
         if ($wrap && $column !== '*') {
             $parts = explode('.', $column);
-            $this->compile_reference($column);
+            $this->identifiers->reference($column);
             $column = end($parts);
         }
 
-        $select = $function . '(' . ($column === '*' && $function === 'COUNT' ? '*' : $this->compile_reference($column))
+        $select = $function . '(' . ($column === '*' && $function === 'COUNT' ? '*' : $this->identifiers->reference($column))
             . ') AS ' . $this->db->quote_identifier('aggregate');
 
         if ($wrap) {
@@ -1161,17 +1132,16 @@ class QueryBuilder
             throw new \InvalidArgumentException('update() kolon => değer dizisi bekler.');
         }
 
-        $counter = 0;
-        $params = [];
+        $renderer = $this->renderer();
         $sets = [];
         foreach ($data as $column => $value) {
-            $sets[] = $this->compile_reference((string) $column) . ' = '
-                . $this->render([$this->value_part((string) $column, $value)], $counter, $params);
+            $sets[] = $this->identifiers->reference((string) $column) . ' = '
+                . $renderer->render([$this->value_part((string) $column, $value)]);
         }
 
-        $sql = 'UPDATE ' . $this->write_table() . ' SET ' . implode(', ', $sets) . $this->compile_where($counter, $params);
+        $sql = 'UPDATE ' . $this->write_table() . ' SET ' . implode(', ', $sets) . $this->compile_where($renderer);
 
-        return $this->db->statement($sql, $params);
+        return $this->db->statement($sql, $renderer->params());
     }
 
     /**
@@ -1182,11 +1152,10 @@ class QueryBuilder
     {
         $this->assert_writable('delete', $allow_without_where);
 
-        $counter = 0;
-        $params = [];
-        $sql = 'DELETE FROM ' . $this->write_table() . $this->compile_where($counter, $params);
+        $renderer = $this->renderer();
+        $sql = 'DELETE FROM ' . $this->write_table() . $this->compile_where($renderer);
 
-        return $this->db->statement($sql, $params);
+        return $this->db->statement($sql, $renderer->params());
     }
 
     /**
@@ -1221,21 +1190,20 @@ class QueryBuilder
             throw new \InvalidArgumentException("{$operation}(): \$extra kolon => değer dizisi bekler.");
         }
 
-        $counter = 0;
-        $params = [];
-        $quoted = $this->compile_reference($column);
+        $renderer = $this->renderer();
+        $quoted = $this->identifiers->reference($column);
         $sets = [
             "{$quoted} = {$quoted} " . ($amount < 0 ? '- ' : '+ ')
-                . $this->bind(abs($amount), is_int($amount) ? \PDO::PARAM_INT : \PDO::PARAM_STR, $counter, $params),
+                . $renderer->bind(abs($amount), is_int($amount) ? \PDO::PARAM_INT : \PDO::PARAM_STR),
         ];
         foreach ($extra as $key => $value) {
-            $sets[] = $this->compile_reference((string) $key) . ' = '
-                . $this->render([$this->value_part((string) $key, $value)], $counter, $params);
+            $sets[] = $this->identifiers->reference((string) $key) . ' = '
+                . $renderer->render([$this->value_part((string) $key, $value)]);
         }
 
-        $sql = 'UPDATE ' . $this->write_table() . ' SET ' . implode(', ', $sets) . $this->compile_where($counter, $params);
+        $sql = 'UPDATE ' . $this->write_table() . ' SET ' . implode(', ', $sets) . $this->compile_where($renderer);
 
-        return $this->db->statement($sql, $params);
+        return $this->db->statement($sql, $renderer->params());
     }
 
     /**
@@ -1277,9 +1245,8 @@ class QueryBuilder
             return $total;
         }
 
-        $counter = 0;
-        $params = [];
-        [$sql] = $this->compile_insert($rows, $counter, $params);
+        $renderer = $this->renderer();
+        [$sql] = $this->compile_insert($rows, $renderer);
 
         // MySQL 8.0.20+ `VALUES(kolon)`'u deprecated sayar; 8.0.19+ satır takma adını destekler.
         // Kolonlar da benzersiz adlarla takma adlandırılır: aksi halde raw ifadelerdeki çıplak kolon
@@ -1298,27 +1265,27 @@ class QueryBuilder
         foreach ($update_columns as $key => $value) {
             if (is_int($key)) {
                 $name = (string) $value;
-                $column = $this->compile_reference($name);
+                $column = $this->identifiers->reference($name);
                 $sets[] = $column . ' = ' . match (true) {
                     $driver !== 'mysql' => "EXCLUDED.{$column}",
-                    $new_columns !== [] => $new_columns[$this->unquote($name)]
+                    $new_columns !== [] => $new_columns[$this->identifiers->unquote($name)]
                         ?? throw new \InvalidArgumentException("upsert(): '{$name}' eklenen kolonlar arasında yok."),
                     default => "VALUES({$column})",
                 };
             } else {
-                $sets[] = $this->compile_reference($key) . ' = '
-                    . $this->render([$this->value_part($key, $value)], $counter, $params);
+                $sets[] = $this->identifiers->reference($key) . ' = '
+                    . $renderer->render([$this->value_part($key, $value)]);
             }
         }
 
         if ($driver === 'mysql') {
             $sql .= ' ON DUPLICATE KEY UPDATE ' . implode(', ', $sets);
         } else {
-            $targets = implode(', ', array_map(fn ($c) => $this->compile_reference($c), $unique_by));
+            $targets = implode(', ', array_map(fn ($c) => $this->identifiers->reference($c), $unique_by));
             $sql .= " ON CONFLICT ({$targets}) DO UPDATE SET " . implode(', ', $sets);
         }
 
-        return $this->db->statement($sql, $params);
+        return $this->db->statement($sql, $renderer->params());
     }
 
     /**
@@ -1353,19 +1320,18 @@ class QueryBuilder
 
     /**
      * @param list<array<string, mixed>> $rows
-     * @param list<array{value: mixed, type: int}> $params
      * @return array{0: string, 1: list<array{value: mixed, type: int}>}
      */
-    private function compile_insert(array $rows, int &$counter = 0, array &$params = []): array
+    private function compile_insert(array $rows, ?SqlRenderer $renderer = null): array
     {
-
+        $renderer ??= $this->renderer();
         $first = reset($rows);
         if (! is_array($first) || $first === [] || array_is_list($first)) {
             throw new \InvalidArgumentException('insert: her satır kolon => değer dizisi olmalıdır.');
         }
 
         $columns = array_map('strval', array_keys($first));
-        $quoted = array_map(fn ($c) => $this->compile_reference($c), $columns);
+        $quoted = array_map(fn ($c) => $this->identifiers->reference($c), $columns);
 
         $values = [];
         foreach ($rows as $index => $row) {
@@ -1378,14 +1344,19 @@ class QueryBuilder
                 if (! array_key_exists($column, $row)) {
                     throw new \InvalidArgumentException("insert: {$index}. satırda '{$column}' kolonu yok.");
                 }
-                $placeholders[] = $this->render([$this->value_part($column, $row[$column])], $counter, $params);
+                $placeholders[] = $renderer->render([$this->value_part($column, $row[$column])]);
             }
             $values[] = '(' . implode(', ', $placeholders) . ')';
         }
 
         $sql = 'INSERT INTO ' . $this->write_table() . ' (' . implode(', ', $quoted) . ') VALUES ' . implode(', ', $values);
 
-        return [$sql, $params];
+        return [$sql, $renderer->params()];
+    }
+
+    private function renderer(): SqlRenderer
+    {
+        return new SqlRenderer(static fn (QueryBuilder $builder, SqlRenderer $renderer): string => $builder->compile_into($renderer));
     }
 
     /**
@@ -1436,12 +1407,12 @@ class QueryBuilder
     private function result_property(string $column): string
     {
         if (preg_match('/\s+AS\s+(\S+)$/i', trim($column), $m)) {
-            return $this->unquote($m[1]);
+            return $this->identifiers->unquote($m[1]);
         }
 
         $parts = explode('.', trim($column));
 
-        return $this->unquote((string) end($parts));
+        return $this->identifiers->unquote((string) end($parts));
     }
 
     /**
@@ -1469,9 +1440,9 @@ class QueryBuilder
      */
     public function compile(): array
     {
-        $counter = 0;
-        $params = [];
-        $sql = $this->compile_into($counter, $params);
+        $renderer = $this->renderer();
+        $sql = $this->compile_into($renderer);
+        $params = $renderer->params();
 
         // Raw ifadelerde (where_raw, select_raw, order_by_raw, join closure) kalan çıplak `?` konumsal
         // parametre sırasını kaydırır: anlaşılır hata ver. `??` (PostgreSQL jsonb operatörü için PDO kaçışı)
@@ -1487,34 +1458,31 @@ class QueryBuilder
         return [$sql, $params];
     }
 
-    /**
-     * @param list<array{value: mixed, type: int}> $params
-     */
-    private function compile_into(int &$counter, array &$params): string
+    private function compile_into(SqlRenderer $renderer): string
     {
         if ($this->table === []) {
             throw new \LogicException('Sorgu için tablo belirtilmedi (table() veya from()).');
         }
 
-        $query = 'SELECT ' . ($this->distinct ? 'DISTINCT ' : '') . $this->render_list($this->columns, ', ', $counter, $params)
-            . ' FROM ' . $this->render($this->table, $counter, $params);
+        $query = 'SELECT ' . ($this->distinct ? 'DISTINCT ' : '') . $renderer->render_list($this->columns, ', ')
+            . ' FROM ' . $renderer->render($this->table);
 
         foreach ($this->joins as $join) {
             $join_type = strtoupper($join['type']);
-            $table = $this->render($join['table'], $counter, $params);
+            $table = $renderer->render($join['table']);
             $query .= $join_type === 'CROSS'
                 ? " CROSS JOIN {$table}"
                 : " {$join_type} JOIN {$table} ON {$join['condition']}";
         }
 
-        $query .= $this->compile_where($counter, $params);
+        $query .= $this->compile_where($renderer);
 
         if ($this->group_by !== []) {
             $query .= ' GROUP BY ' . implode(', ', $this->group_by);
         }
 
         if ($this->having !== []) {
-            $query .= ' HAVING ' . $this->render_list($this->having, ' AND ', $counter, $params);
+            $query .= ' HAVING ' . $renderer->render_list($this->having, ' AND ');
         }
 
         // UNION'lar ORDER BY ve LIMIT'ten önce. SQLite bileşik SELECT'te parantezli alt sorguyu
@@ -1522,7 +1490,7 @@ class QueryBuilder
         $sqlite = $this->unions !== [] && $this->db->get_driver_name() === 'sqlite';
         foreach ($this->unions as $index => $union) {
             $union_type = $union['all'] ? 'UNION ALL' : 'UNION';
-            $compiled = $union['builder']->compile_into($counter, $params);
+            $compiled = $union['builder']->compile_into($renderer);
             $query .= $sqlite
                 ? " {$union_type} SELECT * FROM ({$compiled}) AS " . $this->db->quote_identifier('nsql_union_' . $index)
                 : " {$union_type} ({$compiled})";
@@ -1533,7 +1501,7 @@ class QueryBuilder
         }
 
         if ($this->limit !== null) {
-            $query .= ' LIMIT ' . $this->bind($this->limit, \PDO::PARAM_INT, $counter, $params);
+            $query .= ' LIMIT ' . $renderer->bind($this->limit, \PDO::PARAM_INT);
         } elseif ($this->offset > 0) {
             // MySQL ve SQLite OFFSET için LIMIT ister; "sınırsız" değeri sürücüye göre.
             $query .= match ($this->db->get_driver_name()) {
@@ -1544,16 +1512,13 @@ class QueryBuilder
         }
 
         if ($this->offset > 0) {
-            $query .= ' OFFSET ' . $this->bind($this->offset, \PDO::PARAM_INT, $counter, $params);
+            $query .= ' OFFSET ' . $renderer->bind($this->offset, \PDO::PARAM_INT);
         }
 
         return $query . $this->compile_lock();
     }
 
-    /**
-     * @param list<array{value: mixed, type: int}> $params
-     */
-    private function compile_where(int &$counter, array &$params): string
+    private function compile_where(SqlRenderer $renderer): string
     {
         $conditions = $this->where_conditions();
         if ($conditions === []) {
@@ -1565,102 +1530,10 @@ class QueryBuilder
             if ($i > 0) {
                 $sql .= ' ' . $bool . ' ';
             }
-            $sql .= $this->render($part, $counter, $params);
+            $sql .= $renderer->render($part);
         }
 
         return ' WHERE ' . $sql;
-    }
-
-    /**
-     * @param list<list<string|array>> $parts
-     * @param list<array{value: mixed, type: int}> $params
-     */
-    private function render_list(array $parts, string $glue, int &$counter, array &$params): string
-    {
-        $rendered = [];
-        foreach ($parts as $part) {
-            $rendered[] = $this->render($part, $counter, $params);
-        }
-
-        return implode($glue, $rendered);
-    }
-
-    /**
-     * Sorgu parçasını SQL'e çevirir; değer, subquery ve raw binding'lere placeholder atar.
-     *
-     * @param list<string|array> $part
-     * @param list<array{value: mixed, type: int}> $params
-     */
-    private function render(array $part, int &$counter, array &$params): string
-    {
-        $sql = '';
-
-        foreach ($part as $piece) {
-            if (is_string($piece)) {
-                $sql .= $piece;
-                continue;
-            }
-
-            $sql .= match ($piece['kind']) {
-                'value' => $this->bind($piece['value'], $piece['type'], $counter, $params),
-                'subquery' => '(' . $piece['builder']->compile_into($counter, $params) . ')',
-                'raw' => $this->render_raw($piece['sql'], $piece['bindings'], $counter, $params),
-                default => throw new \LogicException('Bilinmeyen sorgu parçası'),
-            };
-        }
-
-        return $sql;
-    }
-
-    /**
-     * @param array<string, mixed> $bindings
-     * @param list<array{value: mixed, type: int}> $params
-     */
-    private function render_raw(string $sql, array $bindings, int &$counter, array &$params): string
-    {
-        if ($bindings === []) {
-            return $sql;
-        }
-
-        // Tek geçiş, soldan sağa: her `:ad` geçişi sırasıyla bir `?` olur; aynı ad birden çok geçiyorsa
-        // değeri her geçiş için ayrıca bağlanır.
-        // `::tip` (PostgreSQL cast) eşleşmez.
-        $names = array_map(static fn ($name) => preg_quote((string) $name, '/'), array_keys($bindings));
-        usort($names, static fn (string $a, string $b) => strlen($b) <=> strlen($a));
-        $used = [];
-        $sql = (string) preg_replace_callback(
-            // İlk seçenek string literal'i olduğu gibi geçirir: içindeki `:ad` binding değildir
-            '/\'(?:[^\'\\\\]|\\\\.|\'\')*\'|(?<!:):(' . implode('|', $names) . ')\b/s',
-            function (array $m) use ($bindings, &$counter, &$params, &$used): string {
-                if (! isset($m[1])) {
-                    return $m[0];
-                }
-                $value = $bindings[$m[1]];
-                $used[$m[1]] = true;
-
-                return $this->bind($value, $this->determine_param_type($value), $counter, $params);
-            },
-            $sql
-        );
-
-        $unused = array_diff(array_map('strval', array_keys($bindings)), array_keys($used));
-        if ($unused !== []) {
-            throw new \InvalidArgumentException('Raw SQL içinde kullanılmayan binding: :' . implode(', :', $unused));
-        }
-
-        return $sql;
-    }
-
-    /**
-     * @param list<array{value: mixed, type: int}> $params
-     */
-    private function bind(mixed $value, int $type, int &$counter, array &$params): string
-    {
-        // Parametre sırası SQL'deki sıradır: parçalar metin sırasıyla render edilir
-        $counter++;
-        $params[] = ['value' => $value, 'type' => $type];
-
-        return '?';
     }
 
     /**
@@ -1668,7 +1541,7 @@ class QueryBuilder
      */
     private function condition_part(string $column, string $operator, mixed $value): array
     {
-        $quoted_column = $this->compile_column($column);
+        $quoted_column = $this->identifiers->column($column);
         $this->validate_operator($operator);
         $op = strtoupper(trim($operator));
 
@@ -1777,102 +1650,6 @@ class QueryBuilder
         }
 
         return ['kind' => 'value', 'value' => $value, 'type' => $type];
-    }
-
-    /**
-     * Kolon ifadesini doğrular ve quote edilmiş SQL'e çevirir.
-     *
-     * @param bool $allow_alias `ifade AS takma_ad` (yalnızca select)
-     * @throws \InvalidArgumentException
-     */
-    private function compile_column(string $column, bool $allow_alias = false): string
-    {
-        $column = trim($column);
-
-        if ($column === '') {
-            throw new \InvalidArgumentException('Sütun adı boş olamaz');
-        }
-
-        if (preg_match('/^(.+?)\s+AS\s+(\S+)$/is', $column, $m)) {
-            if (! $allow_alias) {
-                throw new \InvalidArgumentException('Geçersiz sütun ifadesi: ' . $this->excerpt($column));
-            }
-
-            return $this->compile_expression(trim($m[1]), true)
-                . ' AS ' . $this->db->quote_identifier($this->unquote($m[2]));
-        }
-
-        return $this->compile_expression($column, $allow_alias);
-    }
-
-    /**
-     * @param bool $allow_literal Tamsayı literal (ör. `SELECT 1`)
-     */
-    private function compile_expression(string $expression, bool $allow_literal): string
-    {
-        if ($expression === '*') {
-            return '*';
-        }
-
-        if ($allow_literal && preg_match('/^\d+$/D', $expression)) {
-            return $expression;
-        }
-
-        if (preg_match('/^([`"]?)([A-Za-z0-9_]+)\1\.\*$/D', $expression, $m)) {
-            return $this->db->quote_identifier($m[2]) . '.*';
-        }
-
-        if (preg_match('/^(' . self::AGGREGATES . ')\s*\(\s*(DISTINCT\s+)?(.+?)\s*\)$/is', $expression, $m)) {
-            $function = strtoupper($m[1]);
-            $distinct = $m[2] !== '' ? 'DISTINCT ' : '';
-
-            if ($m[3] === '*') {
-                if ($function !== 'COUNT' || $distinct !== '') {
-                    throw new \InvalidArgumentException('Geçersiz sütun ifadesi: ' . $this->excerpt($expression));
-                }
-
-                return 'COUNT(*)';
-            }
-
-            return $function . '(' . $distinct . $this->compile_reference($m[3]) . ')';
-        }
-
-        return $this->compile_reference($expression);
-    }
-
-    /**
-     * `ad`, `tablo.ad` (isteğe bağlı backtick/çift tırnaklı parçalarla) doğrular ve quote eder.
-     */
-    private function compile_reference(string $reference): string
-    {
-        $parts = explode('.', trim($reference));
-
-        if (count($parts) > 2) {
-            throw new \InvalidArgumentException('Geçersiz tanımlayıcı: ' . $this->excerpt($reference));
-        }
-
-        try {
-            return $this->db->quote_identifier(implode('.', array_map(fn ($part) => $this->unquote($part), $parts)));
-        } catch (\InvalidArgumentException $e) {
-            throw new \InvalidArgumentException('Geçersiz tanımlayıcı: ' . $this->excerpt($reference), 0, $e);
-        }
-    }
-
-    /**
-     * Tek parça tanımlayıcıdan çevreleyen backtick/çift tırnağı kaldırır.
-     */
-    private function unquote(string $part): string
-    {
-        if (preg_match('/^([`"])(.*)\1$/s', $part, $m)) {
-            return $m[2];
-        }
-
-        return $part;
-    }
-
-    private function excerpt(string $value): string
-    {
-        return substr($value, 0, 64);
     }
 
     private function normalize_direction(string $direction): string
