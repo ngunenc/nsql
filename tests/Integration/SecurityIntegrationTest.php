@@ -11,7 +11,7 @@ class SecurityIntegrationTest extends DatabaseTestCase
     {
         // XSS koruması testi
         $input = '<script>alert("xss")</script>';
-        $escaped = Nsql::escape_html($input);
+        $escaped = \nsql\security\SecurityManager::escape_html($input);
         $this->assertNotEquals($input, $escaped);
 
         // CSRF token testi
@@ -61,7 +61,7 @@ class SecurityIntegrationTest extends DatabaseTestCase
         ];
 
         foreach ($xssInputs as $input) {
-            $escaped = Nsql::escape_html($input);
+            $escaped = \nsql\security\SecurityManager::escape_html($input);
             $this->assertNotEquals($input, $escaped);
             $this->assertStringNotContainsString('<script>', $escaped);
         }
@@ -70,14 +70,14 @@ class SecurityIntegrationTest extends DatabaseTestCase
     public function testCSRFProtection()
     {
         // Token oluştur
-        $token1 = Nsql::csrf_token();
+        $token1 = \nsql\security\Session::csrf_token();
         $this->assertNotEmpty($token1);
 
         // Aynı token'ı doğrula
-        $this->assertTrue(Nsql::validate_csrf($token1));
+        $this->assertTrue(\nsql\security\Session::validate_csrf($token1));
 
         // Farklı token'ı doğrula (başarısız olmalı)
-        $token2 = Nsql::csrf_token();
-        $this->assertFalse(Nsql::validate_csrf('invalid_token'));
+        $token2 = \nsql\security\Session::csrf_token();
+        $this->assertFalse(\nsql\security\Session::validate_csrf('invalid_token'));
     }
 }

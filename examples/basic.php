@@ -4,6 +4,7 @@ require_once dirname(__DIR__) . '/vendor/autoload.php';
 
 use nsql\database\Config;
 use nsql\database\Nsql;
+use nsql\security\SecurityManager;
 
 Config::set_project_root(dirname(__DIR__));
 
@@ -74,7 +75,7 @@ try {
 
     // Tek satır döndürme (İsim al) - XSS güvenli çıktı
     $ad = $db->get_row("SELECT tam_isim FROM kullanicilar WHERE id = :id", ['id' => 1]);
-    echo isset($ad->tam_isim) ? Nsql::escape_html($ad->tam_isim) : 'Kullanıcı bulunamadı';
+    echo isset($ad->tam_isim) ? SecurityManager::escape_html($ad->tam_isim) : 'Kullanıcı bulunamadı';
     if (Config::get('DEBUG_MODE', false)) {
         $db->debug();
     }
@@ -82,5 +83,5 @@ try {
 } catch (Exception $e) {
     // Hata mesajını kullanıcıya güvenli ve genel bir formatta göster
     $generic = 'Bir hata oluştu.';
-    echo Nsql::escape_html($generic);
+    echo SecurityManager::escape_html($generic);
 }

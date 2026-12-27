@@ -408,7 +408,7 @@ $csrfToken = SecurityManager::generate_csrf_token();
 if ($_POST) {
     $token = $_POST['csrf_token'] ?? '';
     
-    if (!\nsql\database\Nsql::validate_csrf($token)) {
+    if (!\nsql\security\Session::validate_csrf($token)) {
         die('CSRF token geçersiz!');
     }
     

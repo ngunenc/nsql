@@ -222,17 +222,18 @@ throw_on_error(): bool
 set_throw_on_error(?bool $enabled): static   // null = THROW_ON_ERROR ayarı
 ```
 
-#### Static Metodlar
+#### Session / CSRF / XSS
+
+`Nsql` üzerinde değildir (3.0): `nsql\security\Session` ve `nsql\security\SecurityManager`.
 
 ```php
-// HTML escape
-Nsql::escape_html(mixed $string): string
-
-// CSRF token oluşturma
-Nsql::csrf_token(): string
-
-// CSRF token doğrulama
-Nsql::validate_csrf(mixed $token, bool $consume = false): bool
+SecurityManager::escape_html(mixed $string): string
+Session::start(array $config = []): void
+Session::manager(array $config = []): SessionManager
+Session::login(): void
+Session::end(): void
+Session::csrf_token(): string
+Session::validate_csrf(mixed $token, bool $consume = false): bool
 ```
 
 ## 🔧 Query Builder

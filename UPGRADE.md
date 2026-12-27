@@ -21,6 +21,20 @@ sınıf dosyası henüz yüklenmemişse, büyük/küçük harf duyarlı dosya si
 **`nsql\database\security` → `nsql\database\sql`:** `QueryAnalyzer`, `SensitiveDataFilter` ve `SqlText` taşındı. Eski adlar
 3.x boyunca takma ad olarak çalışır, 4.0'da kaldırılacak; `use` satırlarını güncelleyin.
 
+**Session / CSRF / XSS kısayolları `Nsql`'den çıkarıldı:**
+
+| 2.x | 3.0 |
+|---|---|
+| `Nsql::secure_session_start($config)` | `nsql\security\Session::start($config)` |
+| `Nsql::session($config)` | `Session::manager($config)` |
+| `Nsql::session_login()` | `Session::login()` |
+| `Nsql::end_session()` | `Session::end()` |
+| `Nsql::csrf_token()` | `Session::csrf_token()` |
+| `Nsql::validate_csrf($token, $consume)` | `Session::validate_csrf($token, $consume)` |
+| `Nsql::escape_html($value)` | `nsql\security\SecurityManager::escape_html($value)` |
+
+`$db->csrf_token()` gibi örnek üzerinden yapılan çağrıları ve `Nsql` alt sınıflarındaki `static::` çağrılarını da arayın.
+
 ## 2.8 → 2.9
 
 Kod değişikliği gerekmez. Davranış değişiklikleri:

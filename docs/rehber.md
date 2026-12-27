@@ -9,11 +9,13 @@ README'den taşınan ayrıntılı kullanım notları. Başlangıç için [README
 ### CSRF Koruması
 
 ```php
+use nsql\security\Session;
+
 // Token üretme
 $token = \nsql\security\SessionManager::get_csrf_token();
 
 // Token doğrulama
-if (Nsql::validate_csrf($_POST['token'] ?? '')) {
+if (Session::validate_csrf($_POST['token'] ?? '')) {
     // Güvenli işlem
 }
 ```
@@ -21,7 +23,9 @@ if (Nsql::validate_csrf($_POST['token'] ?? '')) {
 ### XSS Koruması
 
 ```php
-$guvenli_metin = Nsql::escape_html($kullanici_girisi);
+use nsql\security\SecurityManager;
+
+$guvenli_metin = SecurityManager::escape_html($kullanici_girisi);
 ```
 
 ### Proxy / Load Balancer Arkasında İstemci IP'si
@@ -78,8 +82,10 @@ $db->debug();
 ### Güvenli Oturum Yönetimi
 
 ```php
+use nsql\security\Session;
+
 // Güvenli oturum başlatma
-Nsql::secure_session_start();
+Session::start();
 
 // Oturum ID'sini yenileme (ör. login sonrası)
 \nsql\security\SecurityManager::regenerate_session_id();
@@ -432,21 +438,24 @@ $result = $db->safe_execute(function() use ($db) {
 ### Güvenlik Fonksiyonları
 
 ```php
+use nsql\security\SecurityManager;
+use nsql\security\Session;
+
 // Güvenli oturum başlatma
-Nsql::secure_session_start();
+Session::start();
 
 // CSRF koruması
 $token = \nsql\security\SessionManager::get_csrf_token();
-if (Nsql::validate_csrf($_POST['token'] ?? '')) {
+if (Session::validate_csrf($_POST['token'] ?? '')) {
     // Form işleme
 }
 // Hassas işlemlerde tek kullanımlık token (v2.2.0+): doğrulamadan sonra yenilenir
-if (Nsql::validate_csrf($_POST['token'] ?? '', consume: true)) {
+if (Session::validate_csrf($_POST['token'] ?? '', consume: true)) {
     // Şifre değişikliği vb.
 }
 
 // XSS koruması
-echo Nsql::escape_html($userInput);
+echo SecurityManager::escape_html($userInput);
 ```
 
 ### Transaction İşlemleri
@@ -566,7 +575,7 @@ $db->delete("DELETE FROM users WHERE id = :id", [
   - Parametre tip kontrolü ve validasyonu
   - Otomatik parametre bağlama
 - **XSS ve CSRF Koruması**
-  - HTML çıktı temizleme (`escape_html()`)
+  - HTML çıktı temizleme (`SecurityManager::escape_html()`)
   - Token tabanlı CSRF koruması
   - Otomatik token yenileme
 - **Oturum Güvenliği**
@@ -907,8 +916,10 @@ class NsqlTest extends TestCase
 Oturum başlatırken ve cookie ayarlarında güvenlik için aşağıdaki fonksiyonu kullanabilirsiniz:
 
 ```php
+use nsql\security\Session;
+
 // Oturum başlatmadan önce çağırın
-Nsql::secure_session_start();
+Session::start();
 ```
 
 Bu fonksiyon (`SessionManager`);
@@ -921,21 +932,23 @@ Bu fonksiyon (`SessionManager`);
 - Session ID `regenerate_interval` (300 sn) saniyede bir yenilenir. Eski ID 60 saniye daha geçerlidir; aynı anda gelen istekler (AJAX, sekmeler) oturumsuz kalmaz.
 
 ```php
-Nsql::secure_session_start([
+use nsql\security\Session;
+
+Session::start([
     'hsts' => true,               // veya 'max-age=31536000; includeSubDomains; preload'
     'fingerprint_ip' => 'prefix',
 ]);
 
 // Kullanıcı adı/şifre doğrulandıktan hemen sonra, kimliği oturuma yazmadan önce:
-Nsql::session_login();            // eski oturum silinir, yeni ID + yeni CSRF token
+Session::login();            // eski oturum silinir, yeni ID + yeni CSRF token
 $_SESSION['user_id'] = $user->id;
 ```
 
-Ayarlar ilk `secure_session_start()` / `Nsql::session()` çağrısında verilir; sonraki bir çağrıda farklı ayar verilirse `LogicException` (önceden sessizce yok sayılıyordu).
+Ayarlar ilk `Session::start()` / `Session::manager()` çağrısında verilir; sonraki bir çağrıda farklı ayar verilirse `LogicException` (önceden sessizce yok sayılıyordu).
 
-CSRF token'ın süresi `CSRF_TOKEN_TTL` (varsayılan 7200 sn, `0` = süresiz) sonunda dolar ve yenilenir; `session_login()` token'ı da döndürür. Başka yetki değişikliklerinden sonra `SessionManager::rotate_csrf_token()` çağırın. `SecurityManager::generate_csrf_token()` / `validate_csrf_token()` oturum yoksa onu `secure_session_start()` ile (güvenli cookie ayarlarıyla) başlatır.
+CSRF token'ın süresi `CSRF_TOKEN_TTL` (varsayılan 7200 sn, `0` = süresiz) sonunda dolar ve yenilenir; `Session::login()` token'ı da döndürür. Başka yetki değişikliklerinden sonra `SessionManager::rotate_csrf_token()` çağırın. `SecurityManager::generate_csrf_token()` / `validate_csrf_token()` oturum yoksa onu `Session::start()` ile (güvenli cookie ayarlarıyla) başlatır.
 
-> v1.5.30+: `SecurityManager::secure_session_start()` kullanımdan kaldırıldı (deprecated) ve `nsql::secure_session_start()`'a delege ediyor; tek session API'si `SessionManager`.
+> v1.5.30+: `SecurityManager::secure_session_start()` kullanımdan kaldırıldı (deprecated) ve `Session::start()`'a delege ediyor; tek session API'si `SessionManager`.
 
 ---
 
@@ -943,11 +956,13 @@ CSRF token'ın süresi `CSRF_TOKEN_TTL` (varsayılan 7200 sn, `0` = süresiz) so
 
 #### XSS (Cross-Site Scripting) Koruması
 
-Kütüphanede yer alan `nsql::escape_html()` fonksiyonu ile kullanıcıdan gelen verileri HTML'ye basmadan önce güvenle kaçışlayabilirsiniz:
+Kütüphanede yer alan `SecurityManager::escape_html()` fonksiyonu ile kullanıcıdan gelen verileri HTML'ye basmadan önce güvenle kaçışlayabilirsiniz:
 
 ```php
+use nsql\security\SecurityManager;
+
 // HTML çıktısı için güvenli şekilde kullanın
-echo Nsql::escape_html($kullanici->isim);
+echo SecurityManager::escape_html($kullanici->isim);
 ```
 
 #### CSRF (Cross-Site Request Forgery) Koruması
@@ -961,7 +976,9 @@ Formlarınızda CSRF koruması için aşağıdaki fonksiyonları kullanabilirsin
 
 **Token doğrulama:**
 ```php
-if (!Nsql::validate_csrf($_POST['csrf_token'] ?? '')) {
+use nsql\security\Session;
+
+if (!Session::validate_csrf($_POST['csrf_token'] ?? '')) {
     die('Geçersiz CSRF token');
 }
 ```

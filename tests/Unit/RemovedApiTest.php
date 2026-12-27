@@ -31,6 +31,8 @@ class RemovedApiTest extends TestCase
                 'safe_execute_operation', 'execute_with_retry', 'is_recoverable_error',
                 'begin_transaction', 'commit_transaction', 'rollback_transaction',
                 'preload_query', 'warm_cache_for_table', 'warm_cache_all_tables', 'set_cache_warming_strategy',
+                'session', 'session_login', 'secure_session_start', 'end_session', 'escape_html',
+                'csrf_token', 'validate_csrf',
             ],
             SecurityManager::class => [
                 'enforce_prepared_statement', 'check_query_security', 'prepare_safe_query', 'sanitize_sql_params',

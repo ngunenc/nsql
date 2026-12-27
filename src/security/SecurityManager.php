@@ -26,11 +26,11 @@ class SecurityManager
     /**
      * Güvenli oturum başlatma.
      *
-     * @deprecated 1.5.30 `Nsql::secure_session_start()` / `SessionManager` kullanın; bu metot ona delege eder.
+     * @deprecated 1.5.30 `Session::start()` / `SessionManager` kullanın; bu metot ona delege eder.
      */
     public static function secure_session_start(array $config = []): void
     {
-        Nsql::secure_session_start($config);
+        Session::start($config);
     }
 
     /**
@@ -86,7 +86,7 @@ class SecurityManager
     private static function ensure_session(): void
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
-            Nsql::secure_session_start();
+            Session::start();
         }
     }
 

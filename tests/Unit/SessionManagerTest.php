@@ -284,17 +284,34 @@ class SessionManagerTest extends TestCase
         session_destroy();
     }
 
+    public function test_facade_login_and_csrf_use_the_shared_manager(): void
+    {
+        \nsql\security\Session::end();
+        try {
+            \nsql\security\Session::start();
+            $token = \nsql\security\Session::csrf_token();
+            $this->assertTrue(\nsql\security\Session::validate_csrf($token));
+
+            $old_id = session_id();
+            \nsql\security\Session::login();
+            $this->assertNotSame($old_id, session_id());
+            $this->assertFalse(\nsql\security\Session::validate_csrf($token));
+        } finally {
+            \nsql\security\Session::end();
+        }
+    }
+
     public function test_facade_rejects_conflicting_session_config(): void
     {
-        \nsql\database\Nsql::end_session();
+        \nsql\security\Session::end();
         try {
-            \nsql\database\Nsql::session(['samesite' => 'Lax']);
-            $this->assertSame(\nsql\database\Nsql::session(), \nsql\database\Nsql::session(['samesite' => 'Lax']));
+            \nsql\security\Session::manager(['samesite' => 'Lax']);
+            $this->assertSame(\nsql\security\Session::manager(), \nsql\security\Session::manager(['samesite' => 'Lax']));
 
             $this->expectException(\LogicException::class);
-            \nsql\database\Nsql::session(['samesite' => 'Strict']);
+            \nsql\security\Session::manager(['samesite' => 'Strict']);
         } finally {
-            (fn () => [self::$session, self::$session_config] = [null, []])->bindTo(null, \nsql\database\Nsql::class)();
+            (fn () => [self::$manager, self::$config] = [null, []])->bindTo(null, \nsql\security\Session::class)();
         }
     }
 

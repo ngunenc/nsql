@@ -13,6 +13,7 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ### Removed (geriye uyumsuz)
 - `ErrorHandlingTrait`, transaction takma adları, `SecurityManager` regex SQL kontrolleri, `sanitize_sql_params()`, `preload_query()`, `warm_cache_for_table()`, `warm_cache_all_tables()`, `set_cache_warming_strategy()`. Karşılıkları: [UPGRADE.md](UPGRADE.md).
+- `Nsql` üzerindeki session / CSRF / XSS statik metotları ve `SessionFacadeTrait`; yerine `nsql\security\Session` ve `SecurityManager::escape_html()`.
 - 1.x `snake_case` sınıf adları (`nsql\database\query_builder` vb.) artık çözülmez; `PascalCase` adları kullanın.
 
 ## [2.9.0] - 2026-12-27

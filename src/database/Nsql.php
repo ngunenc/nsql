@@ -18,7 +18,6 @@ use nsql\database\traits\{
     QueryParameterTrait,
     ResultFetchTrait,
     ReadWriteSplitTrait,
-    SessionFacadeTrait,
     StatementCacheTrait,
     StreamingTrait,
     TransactionTrait,
@@ -41,7 +40,6 @@ use PDOStatement;
  * - streaming_trait: get_yield, chunk_by_id, get_chunk (bellek: optimization\memory_monitor)
  * - cache_trait / statement_cache_trait: sorgu ve statement cache
  * - error_model_trait: loglama, safe_execute, THROW_ON_ERROR
- * - session_facade_trait: statik session/CSRF kısayolları
  *
  * Alt sınıflar connect() içindeki `new static(...)` için constructor imzasını korumalıdır.
  *
@@ -63,7 +61,6 @@ class Nsql
     use QueryEventsTrait;
     use WriteOperationsTrait;
     use StreamingTrait;
-    use SessionFacadeTrait;
     use ReadWriteSplitTrait;
     use HotSettingsTrait;
 

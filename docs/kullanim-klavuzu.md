@@ -278,11 +278,13 @@ $kullanicilar = $db->get_results(
 ### Güvenli Oturum Yönetimi
 
 ```php
+use nsql\security\Session;
+
 // Güvenli oturum başlatma
-Nsql::secure_session_start();
+Session::start();
 
 // Oturum ID'sini yenileme
-$sm = Nsql::session();
+$sm = Session::manager();
 $sm->regenerate_id();
 ```
 
@@ -378,7 +380,7 @@ $result = $db->safe_execute(function() use ($db) {
 3. **Güvenlik**
     - Her zaman prepared statements kullanın
     - Hassas verileri filtreleyin (`sensitive_data_filter`)
-    - Güvenli oturum yönetimini kullanın (`secure_session_start`, `end_session`)
+    - Güvenli oturum yönetimini kullanın (`Session::start()`, `Session::end()`)
     - Rate limiting uygulayın
 
 4. **Bellek Yönetimi**
