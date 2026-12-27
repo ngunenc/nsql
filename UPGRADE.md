@@ -36,6 +36,10 @@ sınıf dosyası henüz yüklenmemişse, büyük/küçük harf duyarlı dosya si
 
 `$db->csrf_token()` gibi örnek üzerinden yapılan çağrıları ve `Nsql` alt sınıflarındaki `static::` çağrılarını da arayın.
 
+**Dağıtım:** `src/` altında dosyalar taşındı ve silindi. Güncellerken eski `src/` dizinini temizleyip yeniden kopyalayın (`scripts/sync_production.php` hedefteki fazla dosyaları silmez), ardından `composer dump-autoload` çalıştırın.
+
+`SecurityManager::validate_sql_params()` içindeki şüpheli kalıp denetimi (strict modda istisna) bilerek korunur. Yalnızca tespit ve audit içindir; SQL injection koruması bağlı parametre ve QueryBuilder ile sağlanır.
+
 ## 2.8 → 2.9
 
 Kod değişikliği gerekmez. Davranış değişiklikleri:

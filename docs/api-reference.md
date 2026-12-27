@@ -371,7 +371,7 @@ SecurityManager::generate_csrf_token(): string
 SecurityManager::validate_csrf_token(mixed $token, bool $consume = false): bool
 
 // SQL parametrelerini doğrulama
-SecurityManager::validate_sql_params(array $params): bool
+SecurityManager::validate_sql_params(array $params): array
 ```
 
 > SQL injection koruması için bağlı parametre (`?` / `:ad`) ve QueryBuilder kullanın.
