@@ -102,19 +102,47 @@ class SensitiveDataFilter
      */
     public static function mask_error_message(string $message): string
     {
-        $quoted = "'(?:[^'\\\\]|\\\\.|'')*'";
+        // Possessive niceleyiciler: hata mesajı istek verisini yankılayabilir; geri izleme PCRE
+        // sınırına takılıp log kaydını boşaltamamalı
+        $quoted = "'(?:[^'\\\\]++|\\\\.|'')*+'";
 
-        return (string) preg_replace(
+        $masked = preg_replace(
             [
                 '/\b(entry|value:?)(\s+)' . $quoted . '/i',
-                // İfade indekslerinde kolon listesi iç içe parantez taşır: Key (lower(email::text))=(…)
-                '/(\bKey \(.*?\)=\()(.*?)(\)\s+(?:already exists|is not present|is still referenced))/is',
-                '/(\bKey \(.*?\)=\().*?\bconflicts with existing key\b.*/is',
-                '/(\bfor type [\w ]+:\s*)"(?:[^"\\\\]|\\\\.)*"/i',
+                '/(\bfor type [\w ]{1,64}+:\s*+)"(?:[^"\\\\]++|\\\\.)*+"/i',
             ],
-            ["$1$2'***'", '$1***$3', '$1***) conflicts with existing key.', '$1"***"'],
+            ["$1$2'***'", '$1"***"'],
             $message
         );
+
+        return $masked === null ? '*** (hata mesajı maskelenemedi)' : self::mask_key_values($masked);
+    }
+
+    /**
+     * PostgreSQL `Key (kolonlar)=(değerler)` satırındaki değerleri maskeler. İfade indekslerinde
+     * kolon listesi iç içe parantez taşıdığından düzenli ifade yerine konumla ayrılır; kuyruk
+     * tanınmazsa (ör. çevrilmiş mesaj) değerden sonrası tümüyle gizlenir.
+     */
+    private static function mask_key_values(string $message): string
+    {
+        $key = stripos($message, 'Key (');
+        $open = $key === false ? false : strpos($message, ')=(', $key);
+        if ($open === false) {
+            return $message;
+        }
+
+        $start = $open + 3;
+        $head = substr($message, 0, $start);
+        $tail = '/\)\s++(?:already exists|is not present|is still referenced)/i';
+        if (preg_match_all($tail, $message, $tails, PREG_OFFSET_CAPTURE, $start) > 0) {
+            $last = $tails[0][count($tails[0]) - 1];
+
+            return $head . '***' . substr($message, $last[1]);
+        }
+
+        return stripos($message, 'conflicts with existing key', $start) === false
+            ? $head . '***'
+            : $head . '***) conflicts with existing key.';
     }
 
     /**

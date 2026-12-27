@@ -107,6 +107,42 @@ class SensitiveDataFilterTest extends TestCase
         $this->assertSame($expected, SensitiveDataFilter::mask_error_message($message));
     }
 
+    /** @return array<string, array{string}> */
+    public static function hostile_echoes(): array
+    {
+        return [
+            'many keys' => [str_repeat('Key (', 2000) . str_repeat(')=(', 2000)],
+            'many key values' => [str_repeat('Key (a)=(', 4000)],
+            'many type phrases' => [str_repeat('for type ', 8000)],
+            'long quoted value' => ["value '" . str_repeat('a', 100000)],
+        ];
+    }
+
+    /** İstek verisi taşıyan hata mesajı PCRE sınırını aşıp log kaydını boşaltamamalı. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('hostile_echoes')]
+    public function test_hostile_echo_does_not_blank_the_error_message(string $echo): void
+    {
+        $masked = SensitiveDataFilter::mask_error_message('ERROR:  invalid input syntax for type integer: "' . $echo . '"');
+
+        $this->assertStringStartsWith('ERROR:  invalid input syntax for type integer: ', $masked);
+    }
+
+    public function test_key_values_are_masked_when_the_tail_is_unrecognised(): void
+    {
+        $this->assertSame(
+            'DETAIL:  Key (email)=(***',
+            SensitiveDataFilter::mask_error_message('DETAIL:  Key (email)=(ali@x.com) zaten mevcut.')
+        );
+    }
+
+    public function test_long_key_value_is_masked(): void
+    {
+        $this->assertSame(
+            'DETAIL:  Key (email)=(***) already exists.',
+            SensitiveDataFilter::mask_error_message('DETAIL:  Key (email)=(' . str_repeat('gizli ) ', 20000) . ') already exists.')
+        );
+    }
+
     public function test_positional_params_are_not_treated_as_keys(): void
     {
         $this->assertSame(['a', 'b'], SensitiveDataFilter::mask_array(['a', 'b']));
