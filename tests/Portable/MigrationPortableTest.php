@@ -231,6 +231,46 @@ PHP);
         $this->assertCount(1, $logger->matching('warning', "'failed' kaydı yazılamadı"));
     }
 
+    /** Sürücü mesajı veri içerebilir: harici logger'a maskesiz gitmemeli */
+    public function test_failed_status_warning_masks_driver_message(): void
+    {
+        if (self::driver() === 'pgsql') {
+            $this->markTestSkipped('PostgreSQL trigger ayrı fonksiyon gerektirir; maskeleme sürücüden bağımsız');
+        }
+        $trigger = self::driver() === 'sqlite'
+            ? "CREATE TRIGGER p_reject BEFORE INSERT ON p_migrations BEGIN SELECT RAISE(ABORT, 'Duplicate entry ''ali@x.com'''); END"
+            : "CREATE TRIGGER p_reject BEFORE INSERT ON p_migrations FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Duplicate entry ''ali@x.com'''";
+        file_put_contents($this->dir . '/migrations/2026_01_01_000001_rejects_log.php', str_replace('__SQL__', var_export($trigger, true), <<<'PHP'
+<?php
+
+return new class extends \nsql\database\BaseMigration {
+    public function within_transaction(): bool { return false; }
+    public function up(): void
+    {
+        $this->db()->query(__SQL__);
+        throw new \RuntimeException('asıl hata');
+    }
+    public function down(): void {}
+};
+PHP));
+
+        $this->db->set_throw_on_error(true);
+        $logger = new \Tests\Support\ArrayLogger();
+        $this->db->set_logger($logger);
+        try {
+            $this->manager()->migrate();
+            $this->fail('Migration hata vermeli');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('asıl hata', $e->getMessage());
+        } finally {
+            $this->db->set_throw_on_error(false);
+        }
+        $warnings = $logger->matching('warning', "'failed' kaydı yazılamadı");
+        $this->assertCount(1, $warnings);
+        $this->assertStringContainsString('Duplicate entry', $warnings[0]['message']);
+        $this->assertStringNotContainsString('ali@x.com', $warnings[0]['message']);
+    }
+
     public function test_targeted_migrate_partial_rollbacks_and_status_api(): void
     {
         $a = '2026_01_01_000001_create_a.php';

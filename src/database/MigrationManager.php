@@ -5,6 +5,7 @@ namespace nsql\database;
 use nsql\database\migration\MigrationLoader;
 use nsql\database\migration\MigrationLock;
 use nsql\database\migration\MigrationReport;
+use nsql\database\sql\SensitiveDataFilter;
 
 class MigrationManager
 {
@@ -75,7 +76,7 @@ class MigrationManager
                 $this->log_migration($name, $batch, 'failed', $e->getMessage(), microtime(true) - $start_time);
             } catch (\Throwable $log_error) {
                 // Kayıt hatası asıl hatayı gizlemez (ör. migration log tablosunu bozduysa)
-                $this->db->report_warning("Migration {$name} 'failed' kaydı yazılamadı: " . $log_error->getMessage());
+                $this->db->report_warning("Migration {$name} 'failed' kaydı yazılamadı: " . SensitiveDataFilter::mask_error_message($log_error->getMessage()));
             }
 
             throw new \RuntimeException("Migration {$name} failed: " . $e->getMessage(), 0, $e);
