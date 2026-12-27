@@ -323,7 +323,7 @@ pluck(string $column, ?string $key = null): array
 value(string $column): mixed              // ilk satırın değeri, yoksa null
 paginate(int $per_page = 15, int $page = 1): array  // {data, total, per_page, current_page, last_page}
 cursor_paginate(int $per_page = 15, ?string $cursor = null, string $column = 'id', string $direction = 'ASC', ?string $tiebreaker = null): array
-// {data, per_page, next_cursor, has_more} (v3.2+)
+// {data, per_page, next_cursor, prev_cursor, has_more} (v3.2+; prev_cursor v3.5+)
 
 // Yazma işlemleri (v1.9.0+) — table() ile düz tablo gerekir; JOIN/UNION/GROUP/ORDER/LIMIT desteklenmez.
 // Hata durumunda THROW_ON_ERROR'dan bağımsız olarak QueryException fırlatılır.

@@ -6,7 +6,7 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
-## [3.5.0] - 2026-12-27
+## [3.5.0] - 2026-12-28
 
 ### Added
 - İmleçli sayfalamada geri yön: `cursor_paginate()` sonucu `prev_cursor` içerir (`Model` dahil). Önceki sürümlerin `next_cursor` değerleri çalışmaya devam eder.
@@ -14,7 +14,6 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 - `Nsql::insert_get_id()`: `insert()` ile aynı, ama `false` döndürmez; hata her zaman `QueryException`. v4'te `insert()` de böyle davranacak (#74). `Nsql` alt sınıfında aynı adlı bir metod varsa imzası uyumlu olmalıdır.
 
 ### Changed
-
 - `IpResolver` ve `PhpSecurityAdvisories` çekirdeğe (`nsql\database\support`) taşındı; eski `nsql\security\…` adları 4.0'a kadar takma ad olarak çalışır. `Logger` artık güvenlik sınıflarına bağlı değil (#110 hazırlığı).
 
 ### Fixed

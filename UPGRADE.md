@@ -1,6 +1,6 @@
 # Yükseltme Rehberi
 
-## 3.0 → 3.4
+## 3.0 → 3.5
 
 Geriye uyumsuz değişiklik yoktur: `composer update ngunenc/nsql` yeterlidir. Yeni metot adları alt sınıflarınızdaki
 metotlarla çakışabilir:
@@ -10,10 +10,13 @@ metotlarla çakışabilir:
 | `Model` alt sınıfı | `belongs_to_many`, `attach_related`, `detach_related`, `sync_related` (3.1); `paginate`, `cursor_paginate` (3.2) |
 | `QueryBuilder` alt sınıfı | `cursor_paginate` (3.2) |
 | `BaseMigration` alt sınıfı | `schema` (3.3) |
+| `Nsql` alt sınıfı | `insert_get_id` (3.5) |
 
 - `set_logger()` ile PSR-3 logger tanımlıysa model ve migration uyarıları `error_log` yerine ona yazılır (3.1).
 - OpenTelemetry için `open-telemetry/api:^1.1` isteğe bağlı olarak ayrıca kurulur (3.4).
 - 3.4.1'e güncelleyin: hata mesajı ve SQL maskelemesindeki açıkları kapatır (bkz. [CHANGELOG.md](CHANGELOG.md)).
+- `nsql\security\IpResolver` ve `nsql\security\PhpSecurityAdvisories` artık `nsql\database\support` altında; eski adlar 4.0'a kadar çalışır (3.5).
+- `insert()` yerine `insert_get_id()` kullanmaya başlayabilirsiniz; 4.0'da `insert()` hata durumunda `false` döndürmeyecek (3.5).
 
 ## 2.9 → 3.0
 
