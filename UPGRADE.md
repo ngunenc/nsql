@@ -14,6 +14,10 @@ Geriye uyumsuz değişiklikler:
 
 `Model::all()` artık satır nesneleri (`stdClass`) yerine model örnekleri döndürür (`get()` ile aynı). `$row->kolon` erişimi çalışmaya devam eder, ancak cast ve accessor uygulanır; `json_encode()` `to_array()` çıktısını verir; `(array) $row` veya `get_object_vars($row)` kullanan kod `$model->to_array()` kullanmalıdır.
 
+**1.x `snake_case` sınıf adları kaldırıldı** (`nsql\database\query_builder`, `nsql\security\session_manager` vb.); eski → yeni
+tablosu "Sınıf adları (PascalCase)" bölümündedir. `new nsql()` ve `config::get()` yazımlarını da `Nsql` / `Config` yapın:
+sınıf dosyası henüz yüklenmemişse, büyük/küçük harf duyarlı dosya sistemlerinde (Linux) küçük harfli ad bulunamaz.
+
 ## 2.8 → 2.9
 
 Kod değişikliği gerekmez. Davranış değişiklikleri:
@@ -375,11 +379,9 @@ adları `PascalCase`'e taşındı; metot ve özellik adları `snake_case` kaldı
 | `nsql\database\orm\model` | `nsql\database\orm\Model` |
 | `nsql\security\session_manager` | `nsql\security\SessionManager` |
 
-Tam liste: [`src/legacy_class_map.php`](src/legacy_class_map.php).
+Tam liste: `v2.9.0` etiketindeki `src/legacy_class_map.php`.
 
-- Eski adlar 2.x boyunca çalışır ve 3.0'da kaldırılacak: `src/legacy_autoload.php` eski ad istendiğinde yeni
-  sınıfa `class_alias` tanımlar (`instanceof`, statik çağrı ve `extends` çalışır). PHP sınıf adları büyük/küçük harf
-  duyarsız olduğu için `new nsql()` / `config::get()` gibi tek kelimelik adlar doğrudan yeni sınıfa çözülür.
+- Eski adlar 2.x boyunca `class_alias` ile çalışır; **3.0'da kaldırıldı** (yukarıdaki 2.9 → 3.0 bölümü).
 - `ReflectionClass::getName()` ve `get_class()` artık yeni adı döndürür; sınıf adını string olarak karşılaştıran
   kodu (`get_class($x) === 'nsql\database\query_builder'`) `instanceof` ile değiştirin.
 - `nsql\database\orm\model_not_found_exception` takma adı kaldırıldı → `ModelNotFoundException`

@@ -33,10 +33,8 @@ Kod PSR-12 biçimindedir; isimlendirmede PSR-1'den bilinçli olarak ayrılan nok
 
 - Zorunluluk: `composer lint` `src/` altında `PascalCase` sınıf adı ister (`Squiz.Classes.ValidClassName`);
   `tests/Unit/NamingPolicyTest.php` sınıf adlarını ve dosya adı = sınıf adı kuralını denetler.
-- 1.x `snake_case` sınıf adları (`nsql\database\query_builder` vb.) 2.x boyunca çalışır: `src/legacy_class_map.php`
-  eski → yeni eşlemesini tutar, `src/legacy_autoload.php` eski ad istendiğinde `class_alias` tanımlar. Yeni sınıflar
-  bu haritaya eklenmez. Harita ve autoloader 3.0'da kaldırılır.
-- Kamuya açık bir sınıfın adı 2.x içinde değişirse eski ad aynı yolla korunur ve UPGRADE.md'de belgelenir.
+- 1.x `snake_case` sınıf adları 3.0'da kaldırıldı.
+- Kamuya açık bir sınıfın adı veya namespace'i değişirse eski ad `class_alias` ile korunur ve UPGRADE.md'de belgelenir.
 
 ### 1.x (eski)
 

@@ -19,10 +19,7 @@
 	"autoload": {
 		"psr-4": {
 			"nsql\\": "src/"
-		},
-		"files": [
-			"src/legacy_autoload.php"
-		]
+		}
 	},
 	"autoload-dev": {
 		"psr-4": {
