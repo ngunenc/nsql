@@ -273,17 +273,32 @@ class SqliteSchemaRebuildTest extends TestCase
         $this->assertSame(2, (int) $this->scalar('SELECT COUNT(*) FROM v'));
     }
 
+    public function test_unrelated_broken_foreign_key_does_not_block_change(): void
+    {
+        // Üst kolonda benzersiz indeks yok: foreign_key_check bu tabloda "foreign key mismatch" hatası verir
+        $this->exec(
+            'CREATE TABLE a (x INTEGER)',
+            'CREATE TABLE b (x INTEGER REFERENCES a (x))',
+            'INSERT INTO b VALUES (1)',
+            'CREATE TABLE t (name INTEGER NULL)'
+        );
+
+        $this->schema->table('t', fn (TableBlueprint $t) => $t->text('name')->nullable()->change());
+
+        $this->assertStringContainsString('TEXT', $this->table_sql('t'));
+    }
+
     public function test_unpreservable_columns_are_refused(): void
     {
         $this->exec(
             'CREATE TABLE t (
                 id INTEGER, u TEXT UNIQUE, c TEXT CHECK (c <> \'\'), r INTEGER REFERENCES t (id),
-                n TEXT COLLATE NOCASE, g TEXT AS (c), w TEXT, PRIMARY KEY (id))',
+                n TEXT COLLATE NOCASE, g TEXT AS (c), o TEXT NOT NULL ON CONFLICT IGNORE, w TEXT, PRIMARY KEY (id))',
             'CREATE VIRTUAL TABLE f USING fts5(body)'
         );
         $before = $this->table_sql('t');
 
-        foreach (['id', 'u', 'c', 'r', 'n', 'g'] as $column) {
+        foreach (['id', 'u', 'c', 'r', 'n', 'g', 'o'] as $column) {
             try {
                 $this->schema->table('t', fn (TableBlueprint $t) => $t->text($column)->nullable()->change());
                 $this->fail("{$column} değiştirildi");

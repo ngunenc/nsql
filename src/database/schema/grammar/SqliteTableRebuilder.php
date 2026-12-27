@@ -23,7 +23,7 @@ final class SqliteTableRebuilder
     /** @param \Closure(): void $apply */
     public function guard(string $table, \Closure $apply): void
     {
-        if (! $this->foreign_keys_enabled() || ! $this->is_referenced($table)) {
+        if (! $this->foreign_keys_enabled() || $this->referencing_tables($table) === []) {
             $apply();
 
             return;
@@ -78,7 +78,8 @@ final class SqliteTableRebuilder
             [$table]
         ), 'sql');
         $sequence = $this->sequence($table);
-        $violations = $this->violations();
+        $related = array_unique([$table, ...$this->referencing_tables($table)]);
+        $violations = $this->violations($related);
         $unchanged = $this->unchanged_columns($quoted, $changed);
         $foreign_keys = $this->rows("PRAGMA foreign_key_list({$quoted})");
 
@@ -101,7 +102,7 @@ final class SqliteTableRebuilder
         ) {
             throw new \LogicException("SQLite change(): yeniden kurulan {$table} eskisiyle eşleşmiyor.");
         }
-        if (array_diff($this->violations(), $violations) !== []) {
+        if (array_diff($this->violations($related), $violations) !== []) {
             throw new \LogicException("SQLite change(): {$table} yeniden kurulunca yabancı anahtar ihlali oluşuyor.");
         }
     }
@@ -181,10 +182,23 @@ final class SqliteTableRebuilder
         ));
     }
 
-    /** @return list<string> */
-    private function violations(): array
+    /**
+     * Yalnızca ilgili tablolar denetlenir: veritabanının başka yerindeki bozuk bir yabancı anahtar
+     * ("foreign key mismatch") işlemi engellemesin.
+     *
+     * @param array<int, string> $tables
+     * @return list<string>
+     */
+    private function violations(array $tables): array
     {
-        return array_map(serialize(...), $this->rows('PRAGMA foreign_key_check'));
+        $violations = [];
+        foreach ($tables as $table) {
+            foreach ($this->rows('PRAGMA foreign_key_check(' . $this->quote($table) . ')') as $row) {
+                $violations[] = serialize($row);
+            }
+        }
+
+        return $violations;
     }
 
     /** @phpstan-impure PRAGMA ile değişir */
@@ -193,18 +207,25 @@ final class SqliteTableRebuilder
         return (int) $this->rows('PRAGMA foreign_keys')[0]['foreign_keys'] === 1;
     }
 
-    /** Kendine referans veren tablo da sayılır */
-    private function is_referenced(string $table): bool
+    /**
+     * Yabancı anahtarı bu tabloya işaret eden tablolar (kendisi dahil olabilir)
+     *
+     * @return list<string>
+     */
+    private function referencing_tables(string $table): array
     {
+        $tables = [];
         foreach ($this->rows("SELECT name FROM sqlite_master WHERE type = 'table'") as ['name' => $name]) {
             foreach ($this->rows('PRAGMA foreign_key_list(' . $this->quote($name) . ')') as $key) {
                 if (strcasecmp($key['table'], $table) === 0) {
-                    return true;
+                    $tables[] = $name;
+
+                    break;
                 }
             }
         }
 
-        return false;
+        return $tables;
     }
 
     /**

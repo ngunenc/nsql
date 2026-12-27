@@ -18,7 +18,7 @@ final class SqliteTableSql
     private const TABLE_CONSTRAINTS = ['CONSTRAINT', 'PRIMARY', 'UNIQUE', 'CHECK', 'FOREIGN'];
 
     /** Yeni tanım bunları ifade edemez; sessizce düşmesin diye değişiklik reddedilir */
-    private const UNPRESERVABLE = ['PRIMARY', 'UNIQUE', 'CHECK', 'REFERENCES', 'COLLATE', 'GENERATED', 'AS'];
+    private const UNPRESERVABLE = ['PRIMARY', 'UNIQUE', 'CHECK', 'REFERENCES', 'COLLATE', 'GENERATED', 'AS', 'CONFLICT'];
 
     /** @var array<int, array{int, string}> başlangıç => [uzunluk, yeni metin] */
     private array $replacements = [];
