@@ -69,9 +69,6 @@ abstract class Model implements \JsonSerializable
     /** @var array<string, mixed> Yüklenmiş ilişkiler */
     private array $relations = [];
 
-    /** @var array<string, array<string, bool>> */
-    private static array $relation_methods = [];
-
     /**
      * İsteğe bağlı açık ilişki listesi (ör. `['posts', 'author']`). Tanımlıysa yalnızca bu metodlar
      * `$model->ad`, load() ve eager_load() ile yüklenir; null ise dönüş tipi + gövde kontrolü yapılır.
@@ -85,8 +82,6 @@ abstract class Model implements \JsonSerializable
 
     /** @var array{type: string, related: class-string<Model>, foreign_key: string, key: ?string, scope: ?callable}|null */
     private ?array $captured_relation = null;
-
-    private const eager_chunk_size = 1000;
 
     public function __construct(?Nsql $db = null, array $attributes = [])
     {
@@ -340,8 +335,8 @@ abstract class Model implements \JsonSerializable
             if ($definition['type'] === 'belongs_to') {
                 $owner_key = $definition['key'] ?? $related->primary_key;
                 $by_key = [];
-                foreach (self::fetch_related($related, $owner_key, self::key_values($models, $definition['foreign_key']), null) as $row) {
-                    $by_key[(string) $row->{$owner_key}] ??= $related->new_from_row($row);
+                foreach (RelationLoader::fetch_grouped($related, $owner_key, self::key_values($models, $definition['foreign_key']), null) as $key => $rows) {
+                    $by_key[$key] = $related->new_from_row($rows[0]);
                 }
                 foreach ($models as $model) {
                     $value = $model->attributes[$definition['foreign_key']] ?? null;
@@ -354,8 +349,8 @@ abstract class Model implements \JsonSerializable
             $local_key = $definition['key'] ?? $models[0]->primary_key;
             $foreign_key = $definition['foreign_key'];
             $groups = [];
-            foreach (self::fetch_related($related, $foreign_key, self::key_values($models, $local_key), $definition['scope']) as $row) {
-                $groups[(string) $row->{$foreign_key}][] = $related->new_from_row($row);
+            foreach (RelationLoader::fetch_grouped($related, $foreign_key, self::key_values($models, $local_key), $definition['scope']) as $key => $rows) {
+                $groups[$key] = array_map($related->new_from_row(...), $rows);
             }
             foreach ($models as $model) {
                 $value = $model->attributes[$local_key] ?? null;
@@ -372,7 +367,7 @@ abstract class Model implements \JsonSerializable
      */
     private function relation_definition(string $relation): array
     {
-        if (! self::is_relation_method(static::class, $relation)) {
+        if (! RelationInspector::is_relation_method(static::class, $relation)) {
             throw new \InvalidArgumentException(static::class . "::{$relation}() bir ilişki metodu değil.");
         }
 
@@ -404,24 +399,6 @@ abstract class Model implements \JsonSerializable
         }
 
         return array_values($values);
-    }
-
-    /**
-     * @param list<mixed> $values
-     * @return list<object>
-     */
-    private static function fetch_related(Model $related, string $column, array $values, ?callable $scope): array
-    {
-        $rows = [];
-        foreach (array_chunk($values, self::eager_chunk_size) as $chunk) {
-            $builder = $related->query()->constrain(fn (QueryBuilder $q) => $q->where_in($column, $chunk));
-            if ($scope !== null) {
-                $scope($builder);
-            }
-            array_push($rows, ...$builder->get());
-        }
-
-        return $rows;
     }
 
     /**
@@ -926,7 +903,7 @@ abstract class Model implements \JsonSerializable
         if (array_key_exists($key, $this->relations)) {
             return $this->relations[$key];
         }
-        if (self::is_relation_method(static::class, $key)) {
+        if (RelationInspector::is_relation_method(static::class, $key)) {
             return $this->relations[$key] = $this->{$key}();
         }
 
@@ -958,7 +935,7 @@ abstract class Model implements \JsonSerializable
     public function load(string ...$relations): static
     {
         foreach ($relations as $relation) {
-            if (! self::is_relation_method(static::class, $relation)) {
+            if (! RelationInspector::is_relation_method(static::class, $relation)) {
                 throw new \InvalidArgumentException(static::class . "::{$relation}() bir ilişki metodu değil.");
             }
             $this->relations[$relation] = $this->{$relation}();
@@ -1154,101 +1131,6 @@ abstract class Model implements \JsonSerializable
     private static function short_name(string $class): string
     {
         return substr((string) strrchr('\\' . $class, '\\'), 1);
-    }
-
-    /**
-     * Alt sınıfta tanımlı, public, statik olmayan ve parametresiz metotlar ilişki sayılır.
-     */
-    /**
-     * `$model->ad`, load() ve eager_load() ile çalıştırılabilecek ilişki metodu mu?
-     *
-     * Metod çalıştırılmadan karar verilir: aksi halde `$model->{$alan}` gibi bir erişim
-     * `close_account()` gibi parametresiz bir iş metodunu yürütürdü. İlişki sayılması için:
-     * public, statik olmayan, parametresiz, alt sınıfta tanımlı; ve
-     * - modelde `$allowed_relations` tanımlıysa o listede olmalı, değilse
-     * - dönüş tipi Model alt sınıfı / array olarak bildirilmiş ve gövdesinde
-     *   `$this->belongs_to(` / `has_one(` / `has_many(` çağrısı bulunmalı.
-     *
-     * @param class-string<Model> $class
-     */
-    private static function is_relation_method(string $class, string $method): bool
-    {
-        if (isset(self::$relation_methods[$class][$method])) {
-            return self::$relation_methods[$class][$method];
-        }
-
-        $is_relation = false;
-        if (method_exists($class, $method)) {
-            $reflection = new \ReflectionMethod($class, $method);
-            $is_relation = $reflection->isPublic() && ! $reflection->isStatic()
-                && $reflection->getDeclaringClass()->getName() !== self::class
-                && $reflection->getNumberOfRequiredParameters() === 0
-                && ! str_starts_with($method, '__');
-
-            if ($is_relation) {
-                $allowed = (new \ReflectionClass($class))->getDefaultProperties()['allowed_relations'] ?? null;
-                $is_relation = is_array($allowed)
-                    ? in_array($method, $allowed, true)
-                    : self::returns_relation_type($reflection) && self::calls_relation_helper($reflection);
-            }
-        }
-
-        return self::$relation_methods[$class][$method] = $is_relation;
-    }
-
-    /**
-     * Dönüş tipi bildirilmiş ve yalnızca array / Model alt sınıfı / null içeriyor mu?
-     */
-    private static function returns_relation_type(\ReflectionMethod $method): bool
-    {
-        $type = $method->getReturnType();
-        $types = match (true) {
-            $type instanceof \ReflectionNamedType => [$type],
-            $type instanceof \ReflectionUnionType => $type->getTypes(),
-            default => [],
-        };
-        if ($types === []) {
-            return false;
-        }
-
-        foreach ($types as $part) {
-            if (! $part instanceof \ReflectionNamedType) {
-                return false;
-            }
-            $name = $part->getName();
-            if ($name === 'null' || $name === 'array') {
-                continue;
-            }
-            if (in_array($name, ['self', 'static'], true)) {
-                $name = $method->getDeclaringClass()->getName();
-            }
-            if ($part->isBuiltin() || ! is_a($name, self::class, true)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Metod gövdesinde ilişki yardımcısı çağrılıyor mu? (kaynak dosyadan okunur, çalıştırılmaz)
-     */
-    private static function calls_relation_helper(\ReflectionMethod $method): bool
-    {
-        $file = $method->getFileName();
-        $start = $method->getStartLine();
-        $end = $method->getEndLine();
-        if ($file === false || $start === false || $end === false || ! is_readable($file)) {
-            return false;
-        }
-
-        $lines = @file($file);
-        if ($lines === false) {
-            return false;
-        }
-        $body = implode('', array_slice($lines, $start - 1, $end - $start + 1));
-
-        return preg_match('/\$this\s*->\s*(?:belongs_to|has_one|has_many)\s*\(/', $body) === 1;
     }
 
     private function cast_type(string $key): ?string
