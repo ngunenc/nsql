@@ -107,9 +107,9 @@ class AuditLogger
             'SQL injection girişimi tespit edildi',
             [
                 // Sorguya gömülü değerler (parola, e-posta) ve sürücü mesajındaki veriler log'a yazılmaz
-                'query' => SensitiveDataFilter::mask_sql_literals($query),
-                'parameters' => $this->sanitize_sensitive_data($params),
-                'error' => SensitiveDataFilter::mask_sql_literals($error),
+                'query' => SensitiveDataFilter::mask_sql_for_audit($query),
+                'parameters' => $this->sanitize_sensitive_data(SensitiveDataFilter::mask_params($query, $params)),
+                'error' => SensitiveDataFilter::mask_error_for_audit($error),
             ],
             'critical'
         );

@@ -1,4 +1,4 @@
-# 📚 nsql - Modern PHP PDO Veritabanı Kütüphanesi v2.8.1
+# 📚 nsql - Modern PHP PDO Veritabanı Kütüphanesi v2.8.2
 
 **nsql**, PHP 8.2+ için tasarlanmış, modern, güvenli ve yüksek performanslı bir veritabanı kütüphanesidir. PDO tabanlı bu kütüphane, gelişmiş özellikler ve optimizasyonlarla güçlendirilmiştir.
 
@@ -132,6 +132,8 @@
 >
 > **v2.8.0**: denetim düzeltmeleri (PostgreSQL port/charset varsayılanı, PHP 8.5 uyumu, `chunk` NULL döngüsü, cache tutarlılığı, parola maskeleme) ve davranış değişiklikleri (`save()`, `join()` operatörleri, production kimlik denetimi). Geçiş: [UPGRADE.md](UPGRADE.md#270--280)
 
+> **v2.8.2**: audit log maskelemesi sıkılaştırıldı. Geçiş: [UPGRADE.md](UPGRADE.md#281--282)
+
 > **v2.8.1**: hata ve güvenlik düzeltmeleri (`exists()`/`pluck()`/`value()` UNION ve HAVING, cache tablo çıkarımı, `warm_cache()` hata raporu, rate limit sürücü ayarı, sürücü takma adları, log maskeleme). Geçiş: [UPGRADE.md](UPGRADE.md#280--281)
 >
 > **v2.3.0**: ORM değişiklik takibi ve `exists()` (yalnızca değişen kolonlar yazılır), `decimal:N` cast; QueryBuilder tablo takma adı, `distinct()`, `where_column()`, `lock_for_update()`, `increment()`, `chunk()`; migration eşzamanlılık kilidi ve PostgreSQL/SQLite'ta transaction; replica koptuğunda primary'ye düşme; paylaşılan query cache'te süreç içi sürüm doğrulaması ve `set_cache_dependency()`; `RateLimiter::purge()`; MySQL 8 upsert sözdizimi. Geçiş: [UPGRADE.md](UPGRADE.md#223--230)
@@ -209,7 +211,7 @@
 Resmi paket adı: **`ngunenc/nsql`** ([Packagist](https://packagist.org/packages/ngunenc/nsql)).
 
 ```bash
-composer require ngunenc/nsql:^2.8.1 --prefer-dist
+composer require ngunenc/nsql:^2.8.2 --prefer-dist
 ```
 
 > **Öneri**: Her zaman `--prefer-dist` kullanın (zip kurulumu). Source/VCS kurulumunda `vendor/ngunenc/nsql` bir git kopyası olur; paket içine yazılan dosyalar Composer update’i bozar.
@@ -229,13 +231,13 @@ Packagist kullanılamıyorsa:
         }
     ],
     "require": {
-        "ngunenc/nsql": "^2.8.1"
+        "ngunenc/nsql": "^2.8.2"
     }
 }
 ```
 
 ```bash
-composer require ngunenc/nsql:^2.8.1 --prefer-dist --repository='{"type":"vcs","url":"https://github.com/ngunenc/nsql.git"}'
+composer require ngunenc/nsql:^2.8.2 --prefer-dist --repository='{"type":"vcs","url":"https://github.com/ngunenc/nsql.git"}'
 ```
 
 ### Composer: `has uncommitted changes` hatası

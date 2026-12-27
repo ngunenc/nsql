@@ -6,6 +6,11 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [2.8.2] - 2026-12-27
+
+### Security
+- `AuditLogger::log_sql_injection_attempt()` ve `SecurityManager` SQL uyarı kayıtları: çift tırnaklı ve dollar-quoted değerler, sayılar, yorum içerikleri, kapanmamış tırnaklar, PostgreSQL/MySQL hata mesajı alıntıları ve hassas kolona bağlı pozisyonel parametreler log'a açık yazılmaz. Bu kayıtlarda çift tırnaklı tanımlayıcılar da maskelenir.
+
 ## [2.8.1] - 2026-12-27
 
 ### Fixed

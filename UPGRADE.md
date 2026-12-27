@@ -1,5 +1,9 @@
 # Yükseltme Rehberi
 
+## 2.8.1 → 2.8.2
+
+Kod değişikliği gerekmez. `sql_injection_attempt` ve `SecurityManager` SQL uyarı audit kayıtları daha fazla maskelenir; bu kayıtları ayrıştıran araçlarınız varsa kontrol edin.
+
 ## 2.8.0 → 2.8.1
 
 Kod değişikliği gerekmez. Dikkat edilecekler:

@@ -114,6 +114,64 @@ class SensitiveDataFilter
     }
 
     /**
+     * Audit log için sıkı maskeleme: tek/çift tırnaklı ve dollar-quoted değerler, sayılar ve yorum
+     * içerikleri gizlenir; backtick tanımlayıcıları ve placeholder'lar korunur. Kapanmamış ya da ters
+     * eğik çizgi içeren tırnağın, boşluksuz `--` ve `#` işaretinin anlamı lehçeye bağlı olduğundan sonrası
+     * tümüyle gizlenir.
+     */
+    public static function mask_sql_for_audit(string $sql): string
+    {
+        return self::mask_for_audit($sql, true);
+    }
+
+    /**
+     * Audit log'a yazılacak sürücü hata mesajı. Hata kodları okunabilsin diye tırnaksız sayılar korunur;
+     * sorgu alıntısı ve satır dökümü içeren kalıplar bütün olarak gizlenir.
+     */
+    public static function mask_error_for_audit(string $message): string
+    {
+        // MySQL değerdeki kesme işaretini kaçırmaz: değer `for key` / `for column` önüne kadar alınır
+        $quoted_values = (string) preg_replace(
+            '/\b(entry|value:?)(\s+)\'.*\'(?= for (?:key|column)\b)/is',
+            "$1$2'***'",
+            $message
+        );
+        $message = (string) preg_replace(
+            ['/(Failing row contains )\(.*\)/s', '/(\bLINE \d+:)[^\n]*/', "/(\\bnear )'.*'( at line \\d+)/s"],
+            ['$1(***)', '$1 ***', "$1'***'$2"],
+            self::mask_error_message($quoted_values)
+        );
+
+        return self::mask_for_audit($message, false);
+    }
+
+    private static function mask_for_audit(string $text, bool $is_statement): string
+    {
+        $pattern = '/(?<line>--(?=\s|$))[^\n]*'
+            . '|(?<block>\/\*)(?:.*?(?<closed>\*\/)|.*)'
+            . '|(?<identifier>`[^`]*`)'
+            . '|\'(?:[^\'\\\\]++|\'\')*+\'|"(?:[^"\\\\]++|"")*+"'
+            . '|(?<dollar>\$(?:[A-Za-z_]\w*)?\$).*?\k<dollar>'
+            . '|(?:[\'"]|--|\$(?:[A-Za-z_]\w*)?\$' . ($is_statement ? '|#' : '') . ').*'
+            . ($is_statement ? '|(?<![\w$:])\d(?:[\w.]|(?<=e)[+-](?=\d))*' : '')
+            . '/is';
+
+        $masked = preg_replace_callback($pattern, static function (array $m): string {
+            if (($m['line'] ?? '') !== '') {
+                return '-- ***';
+            }
+            if (($m['block'] ?? '') !== '') {
+                return ($m['closed'] ?? '') !== '' ? '/* *** */' : '/* ***';
+            }
+
+            return ($m['identifier'] ?? '') !== '' ? $m[0] : "'***'";
+        }, $text);
+
+        // PCRE hatasında metin olduğu gibi yazılmaz
+        return $masked ?? self::MASK;
+    }
+
+    /**
      * Statik kısayol: diziyi varsayılan + yapılandırılmış anahtarlarla maskeler.
      */
     public static function mask_array(array $data): array

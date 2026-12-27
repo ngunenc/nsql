@@ -115,6 +115,38 @@ class AuditLoggerTest extends TestCase
         $this->assertStringContainsString('SELECT * FROM users WHERE password', $content);
     }
 
+    public function test_injection_entries_hide_unquoted_values_and_positional_params(): void
+    {
+        (new AuditLogger($this->file))->log_sql_injection_attempt(
+            'SELECT * FROM users WHERE password = ? AND pin = 987654',
+            ['hunter2secret'],
+            'DETAIL:  Key (email)=(ali@example.com) already exists.'
+        );
+
+        $content = (string) file_get_contents($this->file);
+        $this->assertStringNotContainsString('hunter2secret', $content);
+        $this->assertStringNotContainsString('987654', $content);
+        $this->assertStringNotContainsString('ali@example.com', $content);
+    }
+
+    public function test_security_manager_warnings_use_audit_masking(): void
+    {
+        $previous = [Config::get('audit_log_file'), Config::get('security_strict_mode')];
+        Config::set('audit_log_file', $this->file);
+        Config::set('security_strict_mode', false);
+        try {
+            \nsql\security\SecurityManager::prepare_safe_query('SELECT 1 UNION SELECT "hunter2a"', []);
+            \nsql\security\SecurityManager::enforce_prepared_statement("SELECT 1 FROM t WHERE p = 'x' AND q = \"hunter2b\"");
+            \nsql\security\SecurityManager::check_query_security('SELECT 1 UNION SELECT "hunter2c"');
+        } finally {
+            Config::set('audit_log_file', $previous[0]);
+            Config::set('security_strict_mode', $previous[1]);
+        }
+
+        $this->assertCount(3, $this->lines());
+        $this->assertStringNotContainsString('hunter2', (string) file_get_contents($this->file));
+    }
+
     public function test_helper_events_and_severities(): void
     {
         $logger = new AuditLogger($this->file);

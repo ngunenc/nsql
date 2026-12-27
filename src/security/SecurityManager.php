@@ -163,7 +163,7 @@ class SecurityManager
                 throw new \InvalidArgumentException('Tehlikeli SQL kalıbı tespit edildi.');
             }
             self::log_event('sql_pattern_warning', 'Tehlikeli SQL kalıbı tespit edildi', [
-                'query' => SensitiveDataFilter::mask_sql_literals($query),
+                'query' => SensitiveDataFilter::mask_sql_for_audit($query),
             ]);
         }
 
@@ -223,7 +223,7 @@ class SecurityManager
                     throw new \InvalidArgumentException('Doğrudan değer kullanımı tespit edildi. Prepared statements kullanın.');
                 }
                 self::log_event('prepared_stmt_warning', 'Doğrudan değer kullanımı tespit edildi', [
-                    'sql' => SensitiveDataFilter::mask_sql_literals($sql),
+                    'sql' => SensitiveDataFilter::mask_sql_for_audit($sql),
                 ]);
 
                 break;
@@ -260,7 +260,7 @@ class SecurityManager
                 throw new \RuntimeException('Potansiyel SQL Enjeksiyon tespit edildi!');
             }
             self::log_event('sql_injection_warning', 'Potansiyel SQL Enjeksiyon tespit edildi', [
-                'sql' => SensitiveDataFilter::mask_sql_literals($sql),
+                'sql' => SensitiveDataFilter::mask_sql_for_audit($sql),
             ]);
         }
     }
