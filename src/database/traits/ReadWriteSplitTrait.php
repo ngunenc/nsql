@@ -99,7 +99,9 @@ trait ReadWriteSplitTrait
             return false;
         }
 
-        return strtoupper($m[1]) !== 'WITH' || ! preg_match('/\b(INSERT|UPDATE|DELETE|MERGE)\b/i', $sql);
+        // EXPLAIN ANALYZE yazmayı gerçekten çalıştırır
+        return ! in_array(strtoupper($m[1]), ['WITH', 'EXPLAIN'], true)
+            || ! preg_match('/\b(INSERT|UPDATE|DELETE|MERGE)\b/i', $sql);
     }
 
     /**

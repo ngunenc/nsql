@@ -20,6 +20,9 @@ class ReadQueryDetectionTest extends TestCase
     {
         return [
             'plain select' => ['SELECT id FROM users WHERE id = ?', true],
+            'explain select' => ['EXPLAIN SELECT id FROM users', true],
+            'explain analyze delete' => ['EXPLAIN ANALYZE DELETE FROM users', false],
+            'explain update' => ['explain (ANALYZE, BUFFERS) UPDATE users SET a = 1', false],
             'cte read' => ['WITH t AS (SELECT 1 AS x) SELECT x FROM t', true],
             'show' => ['SHOW TABLES', true],
             'into outfile' => ["SELECT * FROM users INTO OUTFILE '/tmp/u.csv'", false],

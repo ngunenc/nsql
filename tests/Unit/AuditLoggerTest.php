@@ -68,6 +68,8 @@ class AuditLoggerTest extends TestCase
             (new AuditLogger($this->file))->log_security_event('login_failed', 'x');
             $app_log = $this->dir . DIRECTORY_SEPARATOR . 'app.log';
             (new \nsql\database\logging\Logger($app_log))->error('x');
+            Config::set('log_dir', $this->dir . DIRECTORY_SEPARATOR . 'debug');
+            \nsql\security\SecurityManager::log_debug_info('x', [], 'debug.log');
         } finally {
             umask($previous);
         }
@@ -76,6 +78,8 @@ class AuditLoggerTest extends TestCase
         $this->assertSame(0750, fileperms($this->dir) & 0777);
         $this->assertSame(0640, fileperms($this->file) & 0777);
         $this->assertSame(0640, fileperms($app_log) & 0777);
+        $this->assertSame(0750, fileperms($this->dir . DIRECTORY_SEPARATOR . 'debug') & 0777);
+        $this->assertSame(0640, fileperms($this->dir . '/debug/debug.log') & 0777);
     }
 
     public function test_sensitive_context_is_masked(): void
@@ -90,6 +94,20 @@ class AuditLoggerTest extends TestCase
         $this->assertStringNotContainsString('"abc"', $content);
         $this->assertStringContainsString('"name":"Ali"', $content);
         $this->assertStringContainsString('[CRITICAL] [sql_injection_attempt]', $content);
+    }
+
+    public function test_sql_literals_are_masked_in_injection_entries(): void
+    {
+        (new AuditLogger($this->file))->log_sql_injection_attempt(
+            "SELECT * FROM users WHERE password = 'hunter2secret' OR '1'='1'",
+            [],
+            "Duplicate entry 'ali@example.com' for key 'email'"
+        );
+
+        $content = (string) file_get_contents($this->file);
+        $this->assertStringNotContainsString('hunter2secret', $content);
+        $this->assertStringNotContainsString('ali@example.com', $content);
+        $this->assertStringContainsString('SELECT * FROM users WHERE password', $content);
     }
 
     public function test_helper_events_and_severities(): void

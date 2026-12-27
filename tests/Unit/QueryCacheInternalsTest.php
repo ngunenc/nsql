@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use nsql\database\Config;
+use nsql\database\Nsql;
 use nsql\database\traits\CacheTrait;
 use PHPUnit\Framework\TestCase;
 
@@ -19,6 +20,40 @@ class QueryCacheInternalsTest extends TestCase
     protected function tearDown(): void
     {
         Config::set('cache_cleanup_probability', $this->cleanup_probability);
+    }
+
+    public function test_warming_reports_failed_queries(): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'nsql_warm_');
+        $cache_enabled = Config::get('query_cache_enabled', false);
+        Config::set('query_cache_enabled', true);
+
+        try {
+            $db = new Nsql(db: $file, driver: 'sqlite');
+            $db->query('CREATE TABLE warm_items (id INTEGER)');
+            $db->register_warm_query('SELECT * FROM warm_items');
+            $db->register_warm_query('SELECT * FROM missing_table');
+            $db->set_cache_warming_strategy('missing_table', ['queries' => [['query' => 'SELECT * FROM missing_table']]]);
+
+            foreach (
+                [
+                'registered' => [$db->warm_cache(), 1],
+                'table' => [$db->warm_cache_for_table('missing_table'), 0],
+                'all tables' => [$db->warm_cache_all_tables(), 0],
+                ] as $label => [$result, $loaded]
+            ) {
+                $this->assertFalse($result['success'], $label);
+                $this->assertSame($loaded, $result['loaded'], $label);
+                $this->assertCount(1, $result['errors'], $label);
+                $this->assertStringContainsString('missing_table', $result['errors'][0]['error'], $label);
+            }
+
+            $this->assertFalse($db->preload_query('SELECT * FROM missing_table'));
+        } finally {
+            Config::set('query_cache_enabled', $cache_enabled);
+            unset($db);
+            @unlink($file);
+        }
     }
 
     private function cache(int $limit = 100, int $timeout = 3600): object

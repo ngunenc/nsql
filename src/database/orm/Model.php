@@ -226,7 +226,7 @@ abstract class Model implements \JsonSerializable
             return null;
         }
 
-        if (in_array('*', $this->guarded, true) || ! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $key)) {
+        if (in_array('*', $this->guarded, true) || ! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $key)) {
             return null;
         }
 

@@ -1,5 +1,14 @@
 # Yükseltme Rehberi
 
+## 2.8.0 → 2.8.1
+
+Kod değişikliği gerekmez. Dikkat edilecekler:
+
+- `warm_cache*()` artık başarısız sorguda `success: false` döner.
+- `union()` veya takma adlı `having()` sorgusunda `pluck()` / `value()` yalnızca `select()` listesindeki kolonları okur. İstenen kolon sonuçta yoksa `InvalidArgumentException` atılır.
+- `SecurityManager` artık yapılandırılan rate limiter sürücüsünü kullanır (Redis seçiliyse sınırlar Redis'te tutulur).
+- `composer test` ve `test:setup` / `test:cleanup`, `DB_NAME` `_test` ile bitmiyor veya `_test_` içermiyorsa durur.
+
 ## 2.7.0 → 2.8.0
 
 Davranış değişikliği içerir (öneri: minor sürüm). Ayrıntı: [CHANGELOG.md](CHANGELOG.md).

@@ -16,7 +16,13 @@ Config::set_project_root(dirname(__DIR__));
 $host = Config::get('db_host', 'localhost');
 $user = Config::get('db_user', 'root');
 $pass = Config::get('db_pass', '');
-$test_db = Config::get('db_name', 'nsql_test_db');
+
+try {
+    $test_db = \Tests\Support\TestDatabaseGuard::require_test_database((string) Config::get('db_name'));
+} catch (RuntimeException $e) {
+    echo '❌ ' . $e->getMessage() . "\n";
+    exit(1);
+}
 
 try {
     // Test veritabanına bağlan

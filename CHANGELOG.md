@@ -6,6 +6,25 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-27
+
+### Fixed
+- `exists()`: takma ada başvuran `HAVING` sorgusunda SQLite'ta yanlış `true` dönmez, MySQL'de hata vermez; çok kolonlu `union()` sonrası hata fırlatmaz.
+- `pluck()` / `value()`: `union()` ve takma adlı `having()` ile çalışır. Bu durumda istenen kolon `select()` listesinde yoksa `InvalidArgumentException` fırlatılır.
+- Cache tablo çıkarımı: çok tablolu `UPDATE a, b` tüm tabloları yakalar; PostgreSQL `ONLY` tablo adı sayılmaz.
+- `warm_cache()`, `warm_cache_for_table()`, `warm_cache_all_tables()`: sorgu başarısız olursa `errors` dolar ve `success` `false` olur.
+- `SecurityManager::check_rate_limit()` `RATE_LIMIT_DRIVER` ayarına uyar.
+- `postgres`, `PGSQL` gibi sürücü takma adları doğru port ve charset alır.
+- `get_row()`, `FETCH FIRST/NEXT` içeren sorguya `LIMIT 1` eklemez.
+
+### Security
+- `test:setup`, `test:cleanup` ve testler, `DB_NAME` bir test veritabanı adı değilse (`_test` soneki veya `_test_`) çalışmaz.
+- `log_sql_injection_attempt()` sorgu ve hata metnindeki tek tırnaklı değerleri maskeler.
+- `SecurityManager::log_debug_info()` yeni klasörü 0750, yeni dosyayı 0640 izniyle açar.
+- Tanımlayıcı denetimleri sondaki satır sonunu kabul etmez.
+- `EXPLAIN ANALYZE` ile yazma sorguları read replica'ya gönderilmez.
+- README'deki dil dosyası örneği izin listesi kullanır (path traversal).
+
 ## [2.8.0] - 2026-11-10
 
 ### Dikkat: davranış değişiklikleri

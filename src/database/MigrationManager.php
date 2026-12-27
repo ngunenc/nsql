@@ -242,7 +242,7 @@ class MigrationManager
 
     public function set_migrations_table(string $table): void
     {
-        if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $table)) {
+        if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $table)) {
             throw new \InvalidArgumentException("Geçersiz migrations tablo adı: {$table}");
         }
 
@@ -738,7 +738,7 @@ class MigrationManager
 
     private function assert_valid_file_name(string $name): void
     {
-        if (! preg_match('/^[A-Za-z0-9_]+$/', $name)) {
+        if (! preg_match('/^[A-Za-z0-9_]+$/D', $name)) {
             throw new \InvalidArgumentException("Geçersiz ad: {$name} (yalnızca harf, rakam ve _ kullanılabilir)");
         }
     }

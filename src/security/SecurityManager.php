@@ -8,7 +8,7 @@ use nsql\database\Nsql;
 
 class SecurityManager
 {
-    private ?RateLimiter $rate_limiter = null;
+    private ?RateLimiterInterface $rate_limiter = null;
     private ?SensitiveDataFilter $data_filter = null;
     private ?Encryption $encryption = null;
     private ?AuditLogger $audit_logger = null;
@@ -189,9 +189,12 @@ class SecurityManager
         $path = Config::resolve_log_path($log_file);
         $dir = dirname($path);
         if (! is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+            @mkdir($dir, 0750, true);
         }
-        file_put_contents($path, $log_entry, FILE_APPEND | LOCK_EX);
+        $created = ! is_file($path);
+        if (file_put_contents($path, $log_entry, FILE_APPEND | LOCK_EX) !== false && $created) {
+            @chmod($path, 0640);
+        }
     }
 
     /**
@@ -300,7 +303,7 @@ class SecurityManager
      */
     public function check_rate_limit(string $identifier, string $request_type = 'default'): bool
     {
-        return ($this->rate_limiter ??= new RateLimiter($this->db))->check_rate_limit($identifier, $request_type);
+        return ($this->rate_limiter ??= RateLimiter::create($this->db))->check_rate_limit($identifier, $request_type);
     }
 
     /**

@@ -1,4 +1,4 @@
-# 📚 nsql - Modern PHP PDO Veritabanı Kütüphanesi v2.7.0
+# 📚 nsql - Modern PHP PDO Veritabanı Kütüphanesi v2.8.1
 
 **nsql**, PHP 8.2+ için tasarlanmış, modern, güvenli ve yüksek performanslı bir veritabanı kütüphanesidir. PDO tabanlı bu kütüphane, gelişmiş özellikler ve optimizasyonlarla güçlendirilmiştir.
 
@@ -131,6 +131,8 @@
 > **v2.7.0**: ezSQL'den geçiş için `get_var()`, `get_col()`, `rows_affected()` ve `get_row()`/`get_results()` çıktı biçimleri (`Nsql::OBJECT`, `Nsql::ARRAY_A`, `Nsql::ARRAY_N`); debug çıktısında bu sonuçlar da maskelenir. Geriye uyumlu. Geçiş: [UPGRADE.md](UPGRADE.md#260--270)
 >
 > **v2.8.0**: denetim düzeltmeleri (PostgreSQL port/charset varsayılanı, PHP 8.5 uyumu, `chunk` NULL döngüsü, cache tutarlılığı, parola maskeleme) ve davranış değişiklikleri (`save()`, `join()` operatörleri, production kimlik denetimi). Geçiş: [UPGRADE.md](UPGRADE.md#270--280)
+
+> **v2.8.1**: hata ve güvenlik düzeltmeleri (`exists()`/`pluck()`/`value()` UNION ve HAVING, cache tablo çıkarımı, `warm_cache()` hata raporu, rate limit sürücü ayarı, sürücü takma adları, log maskeleme). Geçiş: [UPGRADE.md](UPGRADE.md#280--281)
 >
 > **v2.3.0**: ORM değişiklik takibi ve `exists()` (yalnızca değişen kolonlar yazılır), `decimal:N` cast; QueryBuilder tablo takma adı, `distinct()`, `where_column()`, `lock_for_update()`, `increment()`, `chunk()`; migration eşzamanlılık kilidi ve PostgreSQL/SQLite'ta transaction; replica koptuğunda primary'ye düşme; paylaşılan query cache'te süreç içi sürüm doğrulaması ve `set_cache_dependency()`; `RateLimiter::purge()`; MySQL 8 upsert sözdizimi. Geçiş: [UPGRADE.md](UPGRADE.md#223--230)
 >
@@ -207,7 +209,7 @@
 Resmi paket adı: **`ngunenc/nsql`** ([Packagist](https://packagist.org/packages/ngunenc/nsql)).
 
 ```bash
-composer require ngunenc/nsql:^2.8.0 --prefer-dist
+composer require ngunenc/nsql:^2.8.1 --prefer-dist
 ```
 
 > **Öneri**: Her zaman `--prefer-dist` kullanın (zip kurulumu). Source/VCS kurulumunda `vendor/ngunenc/nsql` bir git kopyası olur; paket içine yazılan dosyalar Composer update’i bozar.
@@ -227,13 +229,13 @@ Packagist kullanılamıyorsa:
         }
     ],
     "require": {
-        "ngunenc/nsql": "^2.8.0"
+        "ngunenc/nsql": "^2.8.1"
     }
 }
 ```
 
 ```bash
-composer require ngunenc/nsql:^2.8.0 --prefer-dist --repository='{"type":"vcs","url":"https://github.com/ngunenc/nsql.git"}'
+composer require ngunenc/nsql:^2.8.1 --prefer-dist --repository='{"type":"vcs","url":"https://github.com/ngunenc/nsql.git"}'
 ```
 
 ### Composer: `has uncommitted changes` hatası
@@ -2201,8 +2203,10 @@ echo $lang['user_not_found'];
 - Kullanıcıya göre dil dosyası seçimi yapılabilir:
 
 ```php
-$locale = $_GET['lang'] ?? 'tr';
-$lang = require "lang/{$locale}.php";
+// Kullanıcı girdisi dosya yoluna doğrudan konmaz (path traversal): izin listesi kullanın
+$requested = $_GET['lang'] ?? 'tr';
+$locale = in_array($requested, ['tr', 'en'], true) ? $requested : 'tr';
+$lang = require __DIR__ . "/lang/{$locale}.php";
 ```
 
 ### 4. Tarih, Para ve Sayı Formatları

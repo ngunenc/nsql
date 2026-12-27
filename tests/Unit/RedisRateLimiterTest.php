@@ -6,6 +6,7 @@ use nsql\database\Config;
 use nsql\security\RateLimiter;
 use nsql\security\RateLimiterInterface;
 use nsql\security\RedisRateLimiter;
+use nsql\security\SecurityManager;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -17,6 +18,16 @@ class RedisRateLimiterTest extends TestCase
     protected function tearDown(): void
     {
         Config::set('RATE_LIMIT_DRIVER', Config::rate_limit_driver);
+    }
+
+    public function test_security_manager_honors_the_configured_driver(): void
+    {
+        Config::set('RATE_LIMIT_DRIVER', 'bogus');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('RATE_LIMIT_DRIVER');
+
+        (new SecurityManager())->check_rate_limit('203.0.113.5');
     }
 
     /**

@@ -324,7 +324,7 @@ class Validator
     public static function validate_sql_identifier(string $identifier): bool
     {
         // SQL identifier pattern: harf/rakam/underscore, maksimum 64 karakter
-        return preg_match('/^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/', $identifier) === 1;
+        return preg_match('/^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/D', $identifier) === 1;
     }
 
     /**

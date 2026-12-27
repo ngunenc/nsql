@@ -96,7 +96,7 @@ class RateLimiter implements RateLimiterInterface
 
     private static function assert_table_name(string $table): string
     {
-        if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $table)) {
+        if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $table)) {
             throw new \InvalidArgumentException('Geçersiz rate limit tablo adı: ' . substr($table, 0, 64));
         }
 

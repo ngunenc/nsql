@@ -151,7 +151,7 @@ final class ConnectionManager
     private static function normalize(string $name): string
     {
         $name = strtolower(trim($name));
-        if ($name === '' || ! preg_match('/^[a-z0-9_]+$/', $name)) {
+        if ($name === '' || ! preg_match('/^[a-z0-9_]+$/D', $name)) {
             throw new InvalidArgumentException("Geçersiz bağlantı adı: '{$name}'");
         }
 

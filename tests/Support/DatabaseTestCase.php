@@ -29,9 +29,11 @@ abstract class DatabaseTestCase extends TestCase
         \nsql\database\Config::set_project_root(dirname(__DIR__, 2));
         \nsql\database\Config::set('query_cache_enabled', self::query_cache_suite());
 
+        $db_name = TestDatabaseGuard::require_test_database((string) \nsql\database\Config::get('db_name'));
+
         $this->db = new Nsql(
             host: \nsql\database\Config::get('db_host', 'localhost'),
-            db: \nsql\database\Config::get('db_name', 'nsql_test_db'),
+            db: $db_name,
             user: \nsql\database\Config::get('db_user', 'root'),
             pass: \nsql\database\Config::get('db_pass', '')
         );

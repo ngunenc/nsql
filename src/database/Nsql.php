@@ -125,8 +125,9 @@ class Nsql
         ?array $dsn_params = null
     ) {
         // Driver belirle (varsayılan: mysql)
-        $driver_name = $driver ?? Config::get('db_driver', 'mysql');
-        $this->driver = DriverFactory::create($driver_name);
+        $this->driver = DriverFactory::create((string) ($driver ?? Config::get('db_driver', 'mysql')));
+        // Takma adlar (postgres, PGSQL, mariadb) aşağıda tek adla karşılaştırılır
+        $driver_name = $this->driver->get_driver_name();
 
         // Config sınıfından değerleri al
         $host = $host ?? Config::get('db_host', 'localhost');
@@ -145,7 +146,7 @@ class Nsql
             'user' => (string) $user,
             'pass' => (string) $pass,
             'charset' => (string) $charset,
-            'driver' => (string) $driver_name,
+            'driver' => $driver_name,
             'port' => $port,
         ];
 
@@ -510,7 +511,7 @@ class Nsql
             return $query;
         }
 
-        if (preg_match('/\bLIMIT\b|\bFOR\s+(UPDATE|SHARE)\b|\bLOCK\s+IN\s+SHARE\s+MODE\b/i', $query)) {
+        if (preg_match('/\bLIMIT\b|\bFETCH\s+(FIRST|NEXT)\b|\bFOR\s+(UPDATE|SHARE)\b|\bLOCK\s+IN\s+SHARE\s+MODE\b/i', $query)) {
             return $query;
         }
 
@@ -662,6 +663,20 @@ class Nsql
             return false;
         }
 
+        try {
+            return $this->load_into_query_cache($query, $params, $tags, $tables, $force);
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
+
+    /**
+     * preload_query()'nin hata nedenini yutmayan hali (warm_cache raporları için).
+     *
+     * @throws \Exception Sorgu çalıştırılamazsa
+     */
+    private function load_into_query_cache(string $query, array $params, array $tags, array $tables, bool $force): bool
+    {
         $cache_key = $this->generate_query_cache_key($query, $params);
 
         // Zaten cache'de geçerli bir kayıt varsa true döndür (süresi dolmuş kayıt yeniden yüklenir)
@@ -669,26 +684,20 @@ class Nsql
             return true;
         }
 
-        try {
-            // Sorguyu çalıştır
-            $stmt = $this->execute_query($query, $params);
-            if ($stmt === false) {
-                return false;
-            }
-
-            // Sonuçları al
-            $results = $stmt->fetchAll(\PDO::FETCH_OBJ);
-            $stmt->closeCursor();
-
-            // Tabloları otomatik çıkar (eğer belirtilmemişse)
-            if (empty($tables)) {
-                $tables = $this->extract_tables_from_query($query);
-            }
-
-            return $this->add_to_query_cache($cache_key, $results, $tags, $tables);
-        } catch (\Exception $e) {
-            return false;
+        $stmt = $this->execute_query($query, $params);
+        if ($stmt === false) {
+            throw new \RuntimeException($this->get_last_error() ?? 'Sorgu çalıştırılamadı.');
         }
+
+        $results = $stmt->fetchAll(\PDO::FETCH_OBJ);
+        $stmt->closeCursor();
+
+        // Tabloları otomatik çıkar (eğer belirtilmemişse)
+        if (empty($tables)) {
+            $tables = $this->extract_tables_from_query($query);
+        }
+
+        return $this->add_to_query_cache($cache_key, $results, $tags, $tables);
     }
 
     /**
@@ -713,7 +722,7 @@ class Nsql
 
         foreach ($this->warm_queries as $warm_query) {
             try {
-                $success = $this->preload_query(
+                $success = $this->load_into_query_cache(
                     $warm_query['query'],
                     $warm_query['params'] ?? [],
                     $warm_query['tags'] ?? [],
@@ -733,7 +742,7 @@ class Nsql
         }
 
         return [
-            'success' => true,
+            'success' => $errors === [],
             'loaded' => $loaded,
             'errors' => $errors,
         ];

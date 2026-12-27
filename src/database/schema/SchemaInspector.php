@@ -27,7 +27,7 @@ final class SchemaInspector
      */
     public function columns(string $table): ?array
     {
-        if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $table)) {
+        if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $table)) {
             throw new \InvalidArgumentException("Geçersiz tablo adı: {$table}");
         }
 

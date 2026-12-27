@@ -17,7 +17,7 @@ final class TableDefinition
 
     public function __construct(public readonly string $name)
     {
-        if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name)) {
+        if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $name)) {
             throw new \InvalidArgumentException("Geçersiz tablo adı: {$name}");
         }
     }

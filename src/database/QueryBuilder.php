@@ -860,11 +860,28 @@ class QueryBuilder
      */
     public function exists(): bool
     {
-        $query = clone $this;
-        $query->columns = [['1 AS ' . $this->db->quote_identifier('nsql_exists')]];
-        $query->order_by = [];
+        $one = [['1 AS ' . $this->db->quote_identifier('nsql_exists')]];
+
+        if ($this->select_list_is_significant()) {
+            $query = new self($this->db);
+            $query->from(clone $this, 'nsql_exists_query');
+        } else {
+            $query = clone $this;
+            $query->order_by = [];
+        }
+        $query->columns = $one;
 
         return $query->first() !== null;
+    }
+
+    /**
+     * SELECT listesi değiştirilirse sorgunun anlamı bozulur mu? UNION dallarının kolon sayısı eşit kalmalı,
+     * HAVING ise SELECT'teki takma adlara başvurabilir.
+     */
+    private function select_list_is_significant(): bool
+    {
+        return $this->unions !== []
+            || ($this->having !== [] && ($this->columns !== [['*']] || $this->group_by === []));
     }
 
     /**
@@ -875,13 +892,22 @@ class QueryBuilder
     public function pluck(string $column, ?string $key = null): array
     {
         $query = clone $this;
-        $key === null ? $query->select($column) : $query->select($column, $key);
+        $keep_columns = $this->select_list_is_significant();
+        if (! $keep_columns) {
+            $key === null ? $query->select($column) : $query->select($column, $key);
+        }
 
         $value_property = $this->result_property($column);
         $key_property = $key === null ? null : $this->result_property($key);
 
         $result = [];
         foreach ($query->get() as $row) {
+            if ($keep_columns) {
+                $this->require_result_property($row, $value_property);
+                if ($key_property !== null) {
+                    $this->require_result_property($row, $key_property);
+                }
+            }
             if ($key_property === null) {
                 $result[] = $row->{$value_property} ?? null;
             } else {
@@ -898,9 +924,28 @@ class QueryBuilder
     public function value(string $column): mixed
     {
         $query = clone $this;
-        $row = $query->select($column)->first();
+        $property = $this->result_property($column);
 
-        return $row->{$this->result_property($column)} ?? null;
+        if (! $this->select_list_is_significant()) {
+            return $query->select($column)->first()->{$property} ?? null;
+        }
+
+        $row = $query->first();
+        if ($row === null) {
+            return null;
+        }
+        $this->require_result_property($row, $property);
+
+        return $row->{$property};
+    }
+
+    private function require_result_property(object $row, string $property): void
+    {
+        if (! property_exists($row, $property)) {
+            throw new \InvalidArgumentException(
+                "UNION veya HAVING'li sorguda '{$property}' kolonu select() listesinde olmalıdır."
+            );
+        }
     }
 
     /**
@@ -1653,7 +1698,7 @@ class QueryBuilder
     {
         $normalized = [];
         foreach ($bindings as $name => $value) {
-            if (! is_string($name) || ! preg_match('/^:?([A-Za-z_][A-Za-z0-9_]*)$/', $name, $m)) {
+            if (! is_string($name) || ! preg_match('/^:?([A-Za-z_][A-Za-z0-9_]*)$/D', $name, $m)) {
                 throw new \InvalidArgumentException('Raw binding adları isimli olmalıdır (ör. [\'status\' => 1]).');
             }
             $normalized[$m[1]] = $value;
@@ -1712,11 +1757,11 @@ class QueryBuilder
             return '*';
         }
 
-        if ($allow_literal && preg_match('/^\d+$/', $expression)) {
+        if ($allow_literal && preg_match('/^\d+$/D', $expression)) {
             return $expression;
         }
 
-        if (preg_match('/^([`"]?)([A-Za-z0-9_]+)\1\.\*$/', $expression, $m)) {
+        if (preg_match('/^([`"]?)([A-Za-z0-9_]+)\1\.\*$/D', $expression, $m)) {
             return $this->db->quote_identifier($m[2]) . '.*';
         }
 

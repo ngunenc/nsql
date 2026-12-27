@@ -150,6 +150,41 @@ class QueryBuilderPortableTest extends PortableTestCase
         $this->assertSame(['Kalem', 'Lamba'], $names);
     }
 
+    public function test_exists_respects_having_on_select_alias(): void
+    {
+        $grouped = fn (int $min) => $this->db->table('p_orders')
+            ->select('product_id', 'SUM(qty) AS total')
+            ->group_by('product_id')
+            ->having('total', '>', $min);
+
+        $this->assertTrue($grouped(4)->exists());
+        $this->assertFalse($grouped(100)->exists());
+        $this->assertSame([1], array_map('intval', $grouped(4)->pluck('product_id')));
+        $this->assertSame(5, (int) $grouped(4)->value('total'));
+    }
+
+    public function test_exists_pluck_and_value_work_with_multi_column_union(): void
+    {
+        $category = fn (string $c) => $this->db->table('p_products')->select('sku', 'name')->where('category', '=', $c);
+        $union = fn () => $category('kirtasiye')->union($category('mutfak'))->order_by('name');
+
+        $this->assertTrue($union()->exists());
+        $this->assertFalse($category('yok')->union($category('yok'))->exists());
+        $this->assertSame(['Defter', 'Kalem', 'Kupa'], $union()->pluck('name'));
+        $this->assertSame(['A2' => 'Defter', 'A1' => 'Kalem', 'B1' => 'Kupa'], $union()->pluck('name', 'sku'));
+        $this->assertSame('A2', $union()->value('sku'));
+        $this->assertNull($category('yok')->union($category('yok'))->value('sku'));
+    }
+
+    public function test_pluck_rejects_a_column_the_union_does_not_select(): void
+    {
+        $names = fn () => $this->db->table('p_products')->select('name');
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $names()->union($names())->pluck('price');
+    }
+
     public function test_full_join_support_matches_driver(): void
     {
         $build = fn () => $this->db->table('p_products')->full_join('p_orders', 'p_products.id', '=', 'p_orders.product_id');

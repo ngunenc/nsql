@@ -23,7 +23,7 @@ final class ColumnDefinition
         public readonly ?int $precision = null,
         public readonly ?int $scale = null
     ) {
-        if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name)) {
+        if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $name)) {
             throw new \InvalidArgumentException("Geçersiz kolon adı: {$name}");
         }
         if (! in_array($type, self::TYPES, true)) {

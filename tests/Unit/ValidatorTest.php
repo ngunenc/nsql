@@ -168,4 +168,10 @@ class ValidatorTest extends TestCase
             $this->assertNotSame('unknown', $info['category'], $name);
         }
     }
+
+    public function test_identifiers_reject_a_trailing_newline(): void
+    {
+        $this->assertTrue(\nsql\database\validation\Validator::validate_sql_identifier('abc'));
+        $this->assertFalse(\nsql\database\validation\Validator::validate_sql_identifier("abc\n"));
+    }
 }

@@ -54,7 +54,7 @@ abstract class PortableTestCase extends TestCase
             ? new Nsql(db: self::sqlite_path(), driver: 'sqlite')
             : new Nsql(
                 host: (string) Config::get('db_host', 'localhost'),
-                db: (string) Config::get('db_name', 'nsql_test_db'),
+                db: TestDatabaseGuard::require_test_database((string) Config::get('db_name')),
                 user: (string) Config::get('db_user', 'root'),
                 pass: (string) Config::get('db_pass', ''),
                 charset: $driver === 'pgsql' ? 'UTF8' : null,

@@ -36,7 +36,7 @@ trait DsnParamsTrait
      */
     private static function split_host_port(string $host, string $port): array
     {
-        if ($port === '' && preg_match('/^([^:]+):(\d+)$/', $host, $m)) {
+        if ($port === '' && preg_match('/^([^:]+):(\d+)$/D', $host, $m)) {
             return [$m[1], $m[2]];
         }
 
@@ -70,7 +70,7 @@ trait DsnParamsTrait
             if ($value === null || $value === '') {
                 continue;
             }
-            if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $key)) {
+            if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', (string) $key)) {
                 throw new \InvalidArgumentException('Geçersiz DSN parametre adı: ' . substr((string) $key, 0, 64));
             }
             $dsn .= ';' . $key . '=' . self::dsn_value((string) $key, is_bool($value) ? ($value ? '1' : '0') : $value);

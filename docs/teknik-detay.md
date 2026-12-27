@@ -261,26 +261,28 @@ $db->clear_statement_cache();
 
 #### Performans Trait ve Bileşenleri
 
-- **cache_trait.php**: Sorgu sonuçlarını ve verileri önbelleğe alır.
+- **CacheTrait.php**: Sorgu sonuçlarını ve verileri önbelleğe alır.
   ```php
-  $db->withCache(300)->get_results($query);
+  // QUERY_CACHE_ENABLED=true, QUERY_CACHE_TIMEOUT=300
+  $db->preload_query($query);
+  $db->get_results($query);
   ```
-- **statement_cache_trait.php**: Hazırlanan SQL ifadelerini LRU algoritması ile önbelleğe alır.
+- **StatementCacheTrait.php**: Hazırlanan SQL ifadelerini LRU algoritması ile önbelleğe alır.
   ```php
-  $stmt = $db->prepare($query);
+  $db->clear_statement_cache();
   ```
-- **connection_trait.php**: Bağlantı yönetimi ve havuz optimizasyonu sağlar.
+- **ConnectionTrait.php**: Bağlantı yönetimi ve havuz optimizasyonu sağlar.
   ```php
-  $db->ensureConnection();
+  $db->ensure_connection();
   ```
-- **debug_trait.php**: Sorgu ve performans analizini kolaylaştırır.
+- **DebugTrait.php**: Sorgu ve performans analizini kolaylaştırır.
   ```php
   $db->debug();
   $stats = $db->get_memory_stats();
   ```
-- **query_analyzer_trait.php**: Sorgu analizi ve optimizasyon önerileri sunar.
+- **QueryAnalyzerTrait.php**: Sorgu analizi ve optimizasyon önerileri sunar.
   ```php
-  $db->analyzeQuery($query);
+  $db->analyze_sql($query);
   ```
 
 **Best Practice:**

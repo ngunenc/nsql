@@ -76,6 +76,20 @@ class QueryCacheTableExtractionTest extends TestCase
             'delete' => ['DELETE FROM users WHERE id = 1', ['users']],
             'truncate' => ['TRUNCATE TABLE sessions', ['sessions']],
             'drop if exists' => ['DROP TABLE IF EXISTS sessions', ['sessions']],
+            'multi table update' => ['UPDATE a, b SET a.x = 1, b.y = 2 WHERE a.id = b.id', ['a', 'b']],
+            'multi table update with aliases' => ['UPDATE `app`.`users` AS u, orders o SET o.n = u.n', ['orders', 'users']],
+            'multi table update with join' => [
+                'UPDATE a JOIN b ON b.id = COALESCE(a.b_id, 0), c SET c.x = 1',
+                ['a', 'b', 'c'],
+            ],
+            'update with unrecognized target' => ['UPDATE [a] SET x = 1', []],
+            'update only' => ['UPDATE ONLY users SET a = 1', ['users']],
+            'delete from only' => ['DELETE FROM ONLY public.users WHERE id = 1', ['users']],
+            'truncate table only' => ['TRUNCATE TABLE ONLY sessions', ['sessions']],
+            'parenthesized only' => ['DELETE FROM ONLY (users) WHERE id = 1', []],
+            'on duplicate key update' => ['INSERT INTO logs (a) VALUES (1) ON DUPLICATE KEY UPDATE a = 2, b = 3', ['a', 'logs']],
+            'select for update' => ['SELECT * FROM users FOR UPDATE', ['users']],
+            'on conflict do update' => ['INSERT INTO logs (a) VALUES (1) ON CONFLICT (a) DO UPDATE  SET a = 2', ['logs']],
             'no table' => ['SELECT 1', []],
         ];
     }

@@ -93,6 +93,16 @@ class DriverDefaultPortCharsetTest extends TestCase
         $this->assertStringContainsString(';charset=utf8mb4', $dsn);
     }
 
+    public function test_driver_aliases_get_the_same_defaults_as_the_canonical_name(): void
+    {
+        foreach (['postgres', 'postgresql', 'PGSQL'] as $alias) {
+            $this->assertSame(self::dsn_for('pgsql'), self::dsn_for($alias), $alias);
+        }
+        foreach (['mariadb', 'MySQL'] as $alias) {
+            $this->assertSame(self::dsn_for('mysql'), self::dsn_for($alias), $alias);
+        }
+    }
+
     public function test_explicit_config_port_and_charset_still_win(): void
     {
         Config::set('db_port', 6543);

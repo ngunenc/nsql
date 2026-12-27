@@ -12,6 +12,8 @@ composer lint           # PHP_CodeSniffer (phpcs.xml.dist)
 ```
 
 Entegrasyon testleri `nsql_test_db` veritabanını kullanır (`phpunit.xml` içindeki `DB_*` değerleri).
+Testler ve `test:setup` / `test:cleanup` tablo ve veritabanı siler; bu yüzden `DB_NAME` `_test` ile bitmiyor ve
+`_test_` içermiyorsa çalışmayı reddeder. `.env` dosyasında başka bir veritabanı varsa `DB_NAME`'i ortam değişkeniyle verin.
 
 ## İsimlendirme politikası (#24)
 

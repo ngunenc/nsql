@@ -99,6 +99,13 @@ trait CacheTrait
     {
         $tables = [];
 
+        // PostgreSQL `UPDATE ONLY t` / `DELETE FROM ONLY t`: ONLY tablo adı değil
+        $query = (string) preg_replace(
+            '/\b(FROM|UPDATE|JOIN|TABLE)\s+ONLY\s+(?=[`"\w])(?!(?:WHERE|SET|AS|ON|ORDER|GROUP|LIMIT|FOR|USING)\b)/i',
+            '$1 ',
+            $query
+        );
+
         // Alt sorgular ayrı ayrıştırılır, dış sorguda yer tutucuyla değiştirilir
         $marker = 'nsql_subquery_marker';
         $unresolved = false;
@@ -129,7 +136,7 @@ trait CacheTrait
         }
         $patterns = [
             $join_target,
-            '/\bUPDATE\s+(?:(?:LOW_PRIORITY|IGNORE)\s+)*' . $ident . '/i',
+            '/\bUPDATE\s+(?:(?:LOW_PRIORITY|IGNORE)\s+)*(?!SET\b)' . $ident . '/i',
             '/\bINTO\s+' . $ident . '/i',
             '/\bTABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?' . $ident . '/i',
         ];
@@ -153,6 +160,28 @@ trait CacheTrait
                     $tables[] = strtolower($part_match[1]);
                 }
             }
+        }
+
+        // Çok tablolu UPDATE (`UPDATE a, b SET ...`): SET'e kadarki her hedef
+        if (preg_match_all('/\bUPDATE\s+(?:(?:LOW_PRIORITY|IGNORE)\s+)*((?!SET\b)[^\s;](?:(?!\bSET\b)[^;])*?)\bSET\b/is', $query, $matches)) {
+            foreach ($matches[1] as $segment) {
+                // Parantez içindeki virgüller (ON koşulundaki fonksiyon çağrıları) hedef ayırıcı değildir
+                do {
+                    $segment = (string) preg_replace('/\([^()]*\)/', ' ', $segment, -1, $stripped);
+                } while ($stripped > 0);
+
+                foreach (explode(',', $segment) as $part) {
+                    if (! preg_match('/^\s*' . $ident . '/', $part, $part_match)) {
+                        return [];
+                    }
+                    $tables[] = strtolower($part_match[1]);
+                }
+            }
+        }
+
+        // `ONLY (t)` gibi ayrıştırılamayan biçim: emin olunamıyorsa tüm cache temizlenir
+        if (in_array('only', $tables, true)) {
+            return [];
         }
 
         return array_values(array_diff(array_unique($tables), [$marker]));
@@ -846,7 +875,7 @@ trait CacheTrait
             $tables = $query_config['tables'] ?? [$table];
 
             try {
-                if ($this->preload_query($query, $params, $tags, $tables)) {
+                if ($this->load_into_query_cache($query, $params, $tags, $tables, false)) {
                     $loaded++;
                 }
             } catch (\Throwable $e) {
@@ -859,7 +888,7 @@ trait CacheTrait
         }
 
         return [
-            'success' => true,
+            'success' => $errors === [],
             'loaded' => $loaded,
             'errors' => $errors,
         ];
@@ -893,7 +922,7 @@ trait CacheTrait
         }
 
         return [
-            'success' => true,
+            'success' => $all_errors === [],
             'loaded' => $total_loaded,
             'errors' => $all_errors,
         ];

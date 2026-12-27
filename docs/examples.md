@@ -963,7 +963,9 @@ foreach ($users as $user) {
 ✅ **DOĞRU:**
 ```php
 // Sık kullanılan sorguları cache'le
-$db->enable_query_cache();
+// Cache'i etkinleştir (Nsql oluşturulmadan önce; .env: QUERY_CACHE_ENABLED=true)
+Config::set('query_cache_enabled', true);
+$db = new Nsql();
 $users = $db->get_results("SELECT * FROM users WHERE active = ?", [1]);
 // İkinci çağrı cache'den gelecek
 ```

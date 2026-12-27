@@ -131,10 +131,12 @@ PDO kalıcı bağlantıları istekler arasında açık kalır. Havuz, bağlantı
 
 ```php
 <?php
-$db = new Nsql();
+use nsql\database\Config;
+use nsql\database\Nsql;
 
-// Cache'i etkinleştir
-$db->enable_query_cache();
+// Cache'i etkinleştir (Nsql oluşturulmadan önce; .env: QUERY_CACHE_ENABLED=true)
+Config::set('query_cache_enabled', true);
+$db = new Nsql();
 
 // Sık kullanılan sorguları preload et
 $db->preload_query("SELECT * FROM users WHERE active = ?", [1]);
@@ -180,8 +182,9 @@ $suggestions = QueryOptimizer::suggest_indexes(
 ```php
 <?php
 // 1. Query Cache kullan
-$db->enable_query_cache();
-$db->set_query_cache_timeout(3600); // 1 saat
+Config::set('query_cache_enabled', true);
+Config::set('query_cache_timeout', 3600); // 1 saat
+$db = new Nsql();
 
 // 2. Read Replica kullan (eğer varsa)
 $readDb = new Nsql(
