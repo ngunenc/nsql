@@ -55,12 +55,6 @@ final class StatementCache
         }
     }
 
-    /** İstatistiği ve LRU sırasını değiştirmeden bakar */
-    public function has(string $key): bool
-    {
-        return isset($this->statements[$key]);
-    }
-
     public function get(string $key): ?PDOStatement
     {
         if (! isset($this->statements[$key])) {

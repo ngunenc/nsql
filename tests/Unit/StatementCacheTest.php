@@ -73,4 +73,17 @@ class StatementCacheTest extends TestCase
 
         $this->assertSame(1, $db->get_statement_cache_stats()['size']);
     }
+
+    public function test_cloned_instance_keeps_its_own_query_cache(): void
+    {
+        $db = new Nsql(db: ':memory:', driver: 'sqlite');
+        $db->query('CREATE TABLE IF NOT EXISTS clone_items (id INTEGER)');
+        (fn () => $this->query_cache()->enabled = true)->call($db);
+        $db->get_results('SELECT * FROM clone_items');
+        $copy = clone $db;
+        $copy->invalidate_all_cache();
+
+        $this->assertSame(1, $db->get_cache_stats()['size']);
+        $this->assertSame(0, $copy->get_cache_stats()['size']);
+    }
 }

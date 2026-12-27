@@ -21,16 +21,6 @@ trait StatementCacheTrait
     }
 
     /**
-     * Kopyalanan Nsql kendi statement önbelleğiyle devam eder.
-     */
-    public function __clone()
-    {
-        if ($this->statements !== null) {
-            $this->statements = clone $this->statements;
-        }
-    }
-
-    /**
      * Statement cache anahtarı oluşturur
      */
     private function get_statement_cache_key(string $sql, array $params): string

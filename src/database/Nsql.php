@@ -208,6 +208,19 @@ class Nsql
     }
 
     /**
+     * Kopya, statement ve query cache durumunu özgün örnekle paylaşmaz (paylaşılan store ortaktır).
+     */
+    public function __clone()
+    {
+        if ($this->statements !== null) {
+            $this->statements = clone $this->statements;
+        }
+        if ($this->query_cache !== null) {
+            $this->query_cache = clone $this->query_cache;
+        }
+    }
+
+    /**
      * PostgreSQL TLS ayarları (DB_SSLMODE, DB_SSLROOTCERT, DB_SSLCERT, DB_SSLKEY) → DSN parametreleri.
      * Çağıranın veya DSN'in verdiği parametre önceliklidir.
      *
@@ -679,7 +692,7 @@ class Nsql
      */
     public function warm_cache(bool $force = false): array
     {
-        if (! $this->query_cache_enabled) {
+        if (! $this->query_cache()->enabled) {
             return [
                 'success' => false,
                 'message' => 'Cache devre dışı',

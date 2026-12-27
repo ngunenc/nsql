@@ -54,13 +54,13 @@ class QueryExecutionPortableTest extends PortableTestCase
 
         // Kaydı süresi dolmuş gibi göster
         (function () {
-            foreach ($this->query_cache as $key => $entry) {
-                $this->query_cache[$key]['time'] = 0;
+            foreach ($this->entries as $key => $entry) {
+                $this->entries[$key]['time'] = 0;
             }
-        })->call($db);
+        })->call((fn () => $this->query_cache())->call($db));
 
         $this->assertSame(1, $db->warm_cache()['loaded']);
-        $times = (fn () => array_column($this->query_cache, 'time'))->call($db);
+        $times = (fn () => array_column($this->entries, 'time'))->call((fn () => $this->query_cache())->call($db));
         $this->assertNotContains(0, $times, 'Süresi dolmuş kayıt yeniden yüklenmeliydi');
         $this->assertCount(3, $db->get_results($sql));
     }

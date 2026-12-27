@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use nsql\database\Config;
 use nsql\database\Nsql;
+use nsql\database\sql\TableExtractor;
 use nsql\database\traits\CacheTrait;
 use PHPUnit\Framework\TestCase;
 
@@ -52,9 +53,9 @@ class QueryCacheInternalsTest extends TestCase
 
             public function __construct(int $limit, int $timeout)
             {
-                $this->query_cache_enabled = true;
-                $this->query_cache_size_limit = $limit;
-                $this->query_cache_timeout = $timeout;
+                $this->query_cache()->enabled = true;
+                $this->query_cache()->size_limit = $limit;
+                $this->query_cache()->timeout = $timeout;
             }
 
             public function get_transaction_level(): int
@@ -74,24 +75,26 @@ class QueryCacheInternalsTest extends TestCase
 
             public function backdate(string $key, int $seconds): void
             {
-                $this->query_cache[$key]['time'] -= $seconds;
+                (function () use ($key, $seconds): void {
+                    $this->entries[$key]['time'] -= $seconds;
+                })->call($this->query_cache());
             }
 
             public function purge(): void
             {
-                $this->purge_expired_cache();
+                (fn () => $this->purge_expired())->call($this->query_cache());
             }
 
             /** @return array{keys: list<string>, tables: int, table_keys: int, tags: int, tag_keys: int} */
             public function internals(): array
             {
-                return [
-                    'keys' => array_keys($this->query_cache),
+                return (fn (): array => [
+                    'keys' => array_keys($this->entries),
                     'tables' => count($this->table_to_keys),
                     'table_keys' => array_sum(array_map('count', $this->table_to_keys)),
                     'tags' => count($this->tag_to_keys),
                     'tag_keys' => array_sum(array_map('count', $this->tag_to_keys)),
-                ];
+                ])->call($this->query_cache());
             }
         };
     }
@@ -212,54 +215,25 @@ class QueryCacheInternalsTest extends TestCase
     public function test_expired_entry_scan_runs_at_most_once_per_interval(): void
     {
         Config::set('cache_cleanup_probability', 100);
-        $cache = new class (100, 3600) {
-            use CacheTrait;
-
-            public int $scans = 0;
-
-            public function __construct(int $limit, int $timeout)
-            {
-                $this->query_cache_enabled = true;
-                $this->query_cache_size_limit = $limit;
-                $this->query_cache_timeout = $timeout;
-            }
-
-            public function get_transaction_level(): int
-            {
-                return 0;
-            }
-
-            public function put(string $key): bool
-            {
-                return $this->add_to_query_cache($key, 1, [], ['t']);
-            }
-
-            private function purge_expired_cache(): void
-            {
-                $this->scans++;
-            }
-
-            /** @return list<string> */
-            public function tables(string $sql): array
-            {
-                return $this->extract_tables_from_query($sql);
-            }
-
-            public function memo_size(): int
-            {
-                return count($this->query_tables_memo);
-            }
-        };
-
+        $cache = $this->cache(100, 60);
+        $cache->put('first', 1, ['t']); // ilk yazma taramayı çalıştırır
+        $cache->backdate('first', 120);
         for ($i = 0; $i < 50; $i++) {
-            $cache->put('k' . $i);
+            $cache->put('k' . $i, 1, ['t']);
         }
-        $this->assertSame(1, $cache->scans);
 
-        $this->assertSame(['users'], $cache->tables('SELECT * FROM users WHERE id = ?'));
-        $this->assertSame(['users'], $cache->tables('SELECT * FROM users WHERE id = ?'));
-        $this->assertSame(1, $cache->memo_size());
-        $cache->tables('SELECT * FROM users WHERE id IN (' . str_repeat('?, ', 2000) . '?)');
-        $this->assertSame(1, $cache->memo_size(), 'Uzun SQL saklanmaz');
+        $this->assertContains('first', $cache->internals()['keys'], 'Aralık dolmadan ikinci tarama yapılmaz');
+    }
+
+    public function test_long_sql_is_not_memoized(): void
+    {
+        $extractor = new TableExtractor();
+        $memo_size = fn (): int => (fn (): int => count($this->memo))->call($extractor);
+
+        $this->assertSame(['users'], $extractor->extract('SELECT * FROM users WHERE id = ?'));
+        $this->assertSame(['users'], $extractor->extract('SELECT * FROM users WHERE id = ?'));
+        $this->assertSame(1, $memo_size());
+        $extractor->extract('SELECT * FROM users WHERE id IN (' . str_repeat('?, ', 2000) . '?)');
+        $this->assertSame(1, $memo_size(), 'Uzun SQL saklanmaz');
     }
 }

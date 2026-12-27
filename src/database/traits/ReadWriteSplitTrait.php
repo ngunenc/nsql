@@ -248,8 +248,8 @@ trait ReadWriteSplitTrait
         }
 
         $reader->is_reader = true;
-        $reader->query_cache_enabled = false;
-        $reader->query_cache_store = null;
+        $reader->query_cache()->enabled = false;
+        $reader->query_cache()->store = null;
 
         return $this->reader = $reader;
     }

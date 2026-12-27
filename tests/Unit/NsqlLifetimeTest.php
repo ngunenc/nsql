@@ -34,13 +34,13 @@ class NsqlLifetimeTest extends TestCase
         gc_disable();
         try {
             $db = new Nsql(db: ':memory:', driver: 'sqlite');
-            $db->query('CREATE TABLE t (id INTEGER PRIMARY KEY, ad TEXT)');
-            $db->get_results('SELECT * FROM t');
-            $db->get_results('SELECT * FROM t');
+            $db->query('CREATE TABLE IF NOT EXISTS life_items (id INTEGER PRIMARY KEY, ad TEXT)');
+            $db->get_results('SELECT * FROM life_items');
+            $db->get_results('SELECT * FROM life_items');
             $db->set_query_cache_store(new AdapterSimpleCache(new InMemoryAdapter()));
-            $db->get_results('SELECT ad FROM t');
+            $db->get_results('SELECT ad FROM life_items');
             $db->begin();
-            $db->insert('INSERT INTO t (ad) VALUES (:ad)', ['ad' => 'a']);
+            $db->insert('INSERT INTO life_items (ad) VALUES (:ad)', ['ad' => 'a']);
             $db->commit();
 
             $reference = \WeakReference::create($db);

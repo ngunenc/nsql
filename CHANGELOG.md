@@ -9,6 +9,7 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 ### Changed
 - **Geriye uyumsuz:** `Model::all()` satır nesneleri yerine model örnekleri döndürür.
 - `QueryAnalyzer`, `SensitiveDataFilter`, `SqlText` `nsql\database\sql` namespace'ine taşındı; eski adlar takma ad olarak çalışır.
+- Statement önbelleği ve query cache iç yapısı `StatementCache`, `QueryCache`, `TableExtractor` sınıflarına ayrıldı; public API değişmedi.
 - Debug çıktısının CSS'i `src/database/templates/debug.css` dosyasına taşındı; parametre tipi belirleme tek trait'te.
 
 ### Removed (geriye uyumsuz)
