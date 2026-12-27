@@ -6,6 +6,11 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [3.4.1] - 2026-12-27
+
+### Fixed
+- `SensitiveDataFilter::mask_error_message()`: istek verisini yankılayan uzun bir sürücü mesajı PCRE sınırına takılıp log kaydındaki mesajı tümüyle boşaltabiliyordu. Maskeleme artık geri izlemesiz; maskelenemeyen mesaj boş yerine uyarı metniyle yazılır. Kuyruğu tanınmayan `Key (…)=(…)` satırında (ör. çevrilmiş sunucu mesajı) değerden sonrası tümüyle gizlenir.
+
 ## [3.4.0] - 2026-12-27
 
 ### Added
