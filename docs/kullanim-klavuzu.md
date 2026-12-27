@@ -146,6 +146,9 @@ $id = $db->insert(
     ]
 );
 
+// id gerekiyorsa (3.5+): insert_get_id() false döndürmez, hatada exception fırlatır
+$id = $db->insert_get_id('INSERT INTO kullanicilar (ad) VALUES (?)', ['Ayşe']);
+
 // Güncelleme
 $db->update(
     "UPDATE kullanicilar SET ad = :ad WHERE id = :id",
@@ -299,7 +302,14 @@ $this->schema()->create('tags', function (TableBlueprint $t) {
 });
 ```
 
-SQLite'ta `change()` tabloyu yeniden kurar; sınırları için [API referansı](api-reference.md) "Şema oluşturucu" bölümüne bakın.
+Var olan tabloya yabancı anahtar eklenir ve silinir (3.5+); yetim satır varsa ekleme reddedilir:
+
+```php
+$this->schema()->table('posts', fn (TableBlueprint $t) => $t->foreign('author_id', 'users', on_delete: 'cascade'));
+$this->schema()->table('posts', fn (TableBlueprint $t) => $t->drop_foreign('author_id'));
+```
+
+SQLite'ta `change()`, `foreign()` ve `drop_foreign()` tabloyu yeniden kurar; sınırları için [API referansı](api-reference.md) "Şema oluşturucu" bölümüne bakın.
 
 ### OpenTelemetry
 

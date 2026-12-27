@@ -10,7 +10,7 @@
 - Otomatik bağlantı yönetimi 
 - Transaction desteği
 - İsimlendirilmiş çoklu bağlantı (`Nsql::connection('reporting')`) ve okuma/yazma ayrımı (replica)
-- Migration sistemi ve şema oluşturucu (`create` / `table`, tam ALTER)
+- Migration sistemi ve şema oluşturucu (`create` / `table`, tam ALTER, yabancı anahtar ekleme ve silme)
 - ORM: ilişkiler (`belongs_to_many` dahil), iç içe eager loading, sayfalama
 
 ### Güvenlik
@@ -26,7 +26,7 @@
 - Statement cache, DSN başına süreç içi connection pool
 - İsteğe bağlı query cache (süreç içi, Redis veya Memcached)
 - Sabit bellekle büyük veri okuma: `get_yield()`, `chunk_by_id()`
-- İmleçli sayfalama: `cursor_paginate()` (OFFSET ve COUNT yok)
+- İmleçli sayfalama: `cursor_paginate()` (ileri ve geri; OFFSET ve COUNT yok)
 
 ### Geliştirici Araçları
 - `vendor/bin/nsql`: migration, seed, şema kontrolü, anahtar üretimi, cache temizleme
@@ -186,6 +186,9 @@ $page = Post::cursor_paginate(20, db: $db);                    // imleçli sayfa
 
 $schema = new \nsql\database\schema\SchemaBuilder($db);         // migration içinde: $this->schema()
 $schema->table('posts', fn ($t) => $t->string('slug', 100)->nullable());
+$schema->table('posts', fn ($t) => $t->foreign('author_id', 'users', on_delete: 'cascade'));
+
+$id = $db->insert_get_id('INSERT INTO tags (name) VALUES (?)', ['php']); // hatada exception
 
 $db->on_query(new \nsql\database\monitoring\OpenTelemetryListener($tracer));
 ```

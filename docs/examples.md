@@ -1279,6 +1279,16 @@ foreach (User::get(null, $db, with: ['roles']) as $u) {
 
 $first = User::cursor_paginate(1, db: $db);
 $next = User::cursor_paginate(1, $first['next_cursor'], db: $db);
+$previous = User::cursor_paginate(1, $next['prev_cursor'], db: $db); // 3.5+
+
+// 3.5+: var olan tabloya yabancı anahtar ve id döndüren ekleme
+$schema->create('posts', function (TableBlueprint $t) {
+    $t->id();
+    $t->foreign_id('user_id');
+});
+$schema->table('posts', fn (TableBlueprint $t) => $t->foreign('user_id', 'users', on_delete: 'cascade'));
+$post_id = $db->insert_get_id('INSERT INTO posts (user_id) VALUES (?)', [1]);
+$schema->table('posts', fn (TableBlueprint $t) => $t->drop_foreign('user_id'));
 ```
 
 ---

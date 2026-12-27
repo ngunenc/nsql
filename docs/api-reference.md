@@ -1,4 +1,4 @@
-# 📚 nsql API Referansı v1.5
+# 📚 nsql API Referansı v3.5
 
 ## 📑 İçindekiler
 
