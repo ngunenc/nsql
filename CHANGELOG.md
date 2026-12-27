@@ -6,6 +6,11 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-27
+
+### Added
+- `nsql\database\monitoring\OpenTelemetryListener`: `on_query()` ile her sorgu için OpenTelemetry CLIENT span'i. Parametreler gönderilmez, sorgu metnindeki değerler maskelenir. `open-telemetry/api` isteğe bağlıdır (`composer require open-telemetry/api`).
+
 ## [3.3.0] - 2026-12-27
 
 ### Added

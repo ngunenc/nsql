@@ -1057,6 +1057,31 @@ $db->clear_query_listeners();
 
 Olay yalnızca veritabanına giden sorgularda üretilir; cache'ten dönen sonuçlar için üretilmez. Dinleyicide fırlatılan exception sorgu çağrısına yayılır.
 
+### OpenTelemetry (v3.4+)
+
+```bash
+composer require open-telemetry/api   # span'leri dışa aktarmak için uygulamanızda SDK da gerekir
+```
+
+```php
+use nsql\database\monitoring\OpenTelemetryListener;
+
+$db->on_query(new OpenTelemetryListener($tracer));
+```
+
+Her sorgu bir `CLIENT` span'i olur; o anki bağlamdaki span'in altına eklenir ve sorgu süresini kaplar.
+
+| Öznitelik | Değer |
+|-----------|-------|
+| `db.system.name` | `mysql` (MariaDB dahil), `postgresql`, `sqlite` |
+| `db.query.text` | Maskelenmiş SQL |
+| `db.query.summary` | İşlem ve ilk tablo (`SELECT users`); span adı da budur |
+| `error.type`, `db.response.status_code` | Yalnızca hatalı sorguda; durum `ERROR`, mesaj maskeli |
+
+- Parametreler gönderilmez. Metin değerleri, sayılar ve yorumlar maskelenir; MySQL/SQLite'ta çift tırnaklı metinler de (bu yüzden SQLite'ta `"kolon"` yazımı da maskelenir).
+- Cache'ten dönen sonuçlar span üretmez.
+- Dinleyicinin kendi hatası sorguya yayılmaz, `error_log`'a yazılır.
+
 ### Yavaş sorgu logu
 
 ```env
