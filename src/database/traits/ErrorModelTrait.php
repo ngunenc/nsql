@@ -43,6 +43,23 @@ trait ErrorModelTrait
     }
 
     /**
+     * Kütüphanenin Nsql dışındaki sınıflarının (Model, migration_manager) uyarıları: PSR-3 logger
+     * tanımlıysa oraya, değilse PHP error_log'una yazılır.
+     *
+     * @internal
+     */
+    public function report_warning(string $message): void
+    {
+        if ($this->psr_logger !== null) {
+            $this->psr_logger->log(LogLevel::WARNING, $message);
+
+            return;
+        }
+
+        error_log($message);
+    }
+
+    /**
      * Üretim ortamında ayrıntılı hata mesajlarını gizler, sadece genel mesaj döndürür ve hatayı loglar.
      * Geliştirme ortamında ise gerçek hatayı döndürür.
      *

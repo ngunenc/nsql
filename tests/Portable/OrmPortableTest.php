@@ -337,6 +337,16 @@ class OrmPortableTest extends PortableTestCase
         $this->assertStringNotContainsString('gizli', $message);
     }
 
+    public function test_unmatched_update_warning_goes_to_psr_logger(): void
+    {
+        $logger = new \Tests\Support\ArrayLogger();
+        $this->db->set_logger($logger);
+
+        (new UntrackedVoucher($this->db, ['code' => 'yok-kod', 'label' => 'gizli']))->save();
+
+        $this->assertCount(1, $logger->matching('warning', 'track_exists'));
+    }
+
     public function test_unloaded_key_only_model_with_unknown_key_returns_false(): void
     {
         $voucher = new UntrackedVoucher($this->db, ['code' => 'yalniz-anahtar']);

@@ -75,7 +75,7 @@ class MigrationManager
                 $this->log_migration($name, $batch, 'failed', $e->getMessage(), microtime(true) - $start_time);
             } catch (\Throwable $log_error) {
                 // Kayıt hatası asıl hatayı gizlemez (ör. migration log tablosunu bozduysa)
-                error_log("Migration {$name} 'failed' kaydı yazılamadı: " . $log_error->getMessage());
+                $this->db->report_warning("Migration {$name} 'failed' kaydı yazılamadı: " . $log_error->getMessage());
             }
 
             throw new \RuntimeException("Migration {$name} failed: " . $e->getMessage(), 0, $e);

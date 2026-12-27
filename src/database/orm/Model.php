@@ -825,7 +825,7 @@ abstract class Model implements \JsonSerializable
             return true;
         }
         if (! $this->exists) {
-            error_log(
+            $this->db->report_warning(
                 static::class . '::save(): anahtarı dolu yeni model UPDATE edildi, eşleşen satır yok; '
                 . 'kayıt eklenmedi. Elle atanan anahtar için modelde $track_exists = true yapın.'
             );

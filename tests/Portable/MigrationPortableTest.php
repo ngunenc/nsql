@@ -201,6 +201,36 @@ PHP);
         $this->assertStringContainsString("'failed' kaydı yazılamadı", (string) file_get_contents($this->dir . '/seeds/error.log'));
     }
 
+    public function test_original_error_survives_failed_status_write_via_psr_logger(): void
+    {
+        file_put_contents($this->dir . '/migrations/2026_01_01_000001_breaks_log_psr.php', <<<'PHP'
+<?php
+
+return new class extends \nsql\database\BaseMigration {
+    public function within_transaction(): bool { return false; }
+    public function up(): void
+    {
+        $this->db()->query('DROP TABLE p_migrations');
+        throw new \RuntimeException('asıl hata');
+    }
+    public function down(): void {}
+};
+PHP);
+
+        $this->db->set_throw_on_error(true);
+        $logger = new \Tests\Support\ArrayLogger();
+        $this->db->set_logger($logger);
+        try {
+            $this->manager()->migrate();
+            $this->fail('Migration hata vermeli');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('asıl hata', $e->getMessage());
+        } finally {
+            $this->db->set_throw_on_error(false);
+        }
+        $this->assertCount(1, $logger->matching('warning', "'failed' kaydı yazılamadı"));
+    }
+
     public function test_targeted_migrate_partial_rollbacks_and_status_api(): void
     {
         $a = '2026_01_01_000001_create_a.php';
