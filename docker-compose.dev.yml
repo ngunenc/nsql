@@ -1,12 +1,8 @@
-version: '3.8'
-
 # Development ortamı için docker-compose override
 # Kullanım: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
 
 services:
   app:
-    build:
-      target: development
     volumes:
       - .:/var/www/html
       - ./vendor:/var/www/html/vendor

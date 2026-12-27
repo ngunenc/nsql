@@ -1,5 +1,3 @@
-version: '3.8'
-
 # YALNIZCA GELİŞTİRME / TEST ORTAMI: şifreler zayıftır, Redis ve Memcached kimlik doğrulamasızdır.
 # Portlar yalnızca bu makineye (127.0.0.1) açılır; production için kullanmayın.
 

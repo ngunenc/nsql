@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ main, develop, 'v*.*.*' ]
+    branches: [ main, develop, 'v*.*.*', 'fix/**', 'feat/**' ]
   pull_request:
     branches: [ main, develop ]
 
@@ -97,10 +97,16 @@ jobs:
         run: composer test:cache
 
       - name: Run PHPStan
+        if: matrix.php == '8.3'
         run: composer stan
 
       - name: Run CodeSniffer
+        if: matrix.php == '8.3'
         run: composer lint
+
+      - name: Audit dependencies
+        if: matrix.php == '8.3'
+        run: composer audit
 
       - name: Upload coverage to Codecov
         if: matrix.php == '8.3'
@@ -111,6 +117,60 @@ jobs:
           name: codecov-nsql
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
+
+  mariadb:
+    name: MariaDB (PHP 8.3)
+    runs-on: ubuntu-latest
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: nsql_test_db
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: nsql_test_db
+      DB_USER: root
+      DB_PASS: root
+      ENV: testing
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - name: Run PHPUnit tests
+        run: composer test
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build images
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml build
 
   # Sürücüden bağımsız testler (tests/Portable) PostgreSQL ve SQLite üzerinde; MySQL'de test job'ı koşturur
   portable:

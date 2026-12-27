@@ -12,6 +12,8 @@ RUN apt-get update && apt-get install -y \
     libonig-dev \
     libxml2-dev \
     libzip-dev \
+    libpq-dev \
+    libsqlite3-dev \
     zip \
     unzip \
     && docker-php-ext-install pdo_mysql pdo_pgsql pdo_sqlite \
