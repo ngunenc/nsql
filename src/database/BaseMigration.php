@@ -25,6 +25,12 @@ abstract class BaseMigration implements Migration
         return $this->db;
     }
 
+    /** Bu migration'ın bağlantısında tablo oluşturucu */
+    protected function schema(): schema\SchemaBuilder
+    {
+        return new schema\SchemaBuilder($this->db());
+    }
+
     public function get_description(): string
     {
         return static::class;

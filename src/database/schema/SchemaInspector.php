@@ -187,6 +187,10 @@ final class SchemaInspector
         if (preg_match('/^(current_timestamp|now|localtimestamp)(\(\s*\d*\s*\))?$/i', $v)) {
             return 'CURRENT_TIMESTAMP';
         }
+        // MySQL/MariaDB ifade varsayılanlarını curdate()/curtime() olarak raporlar
+        if (preg_match('/^(curdate|current_date|curtime|current_time)(\(\s*\d*\s*\))?$/i', $v, $m)) {
+            return str_ends_with(strtolower($m[1]), 'date') ? 'CURRENT_DATE' : 'CURRENT_TIME';
+        }
 
         return $v;
     }

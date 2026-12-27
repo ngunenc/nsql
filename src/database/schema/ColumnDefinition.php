@@ -14,6 +14,7 @@ final class ColumnDefinition
 
     private bool $nullable = false;
     private bool $has_default = false;
+    private bool $change = false;
     private mixed $default = null;
 
     public function __construct(
@@ -51,6 +52,21 @@ final class ColumnDefinition
         $this->default = $value;
 
         return $this;
+    }
+
+    /**
+     * SchemaBuilder::table() içinde: kolonu eklemek yerine bu tanıma dönüştürür (tanımın tamamı verilir).
+     */
+    public function change(): self
+    {
+        $this->change = true;
+
+        return $this;
+    }
+
+    public function is_change(): bool
+    {
+        return $this->change;
     }
 
     public function is_nullable(): bool
