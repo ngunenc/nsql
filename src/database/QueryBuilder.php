@@ -20,6 +20,8 @@ namespace nsql\database;
  */
 class QueryBuilder
 {
+    use traits\ParamTypeTrait;
+
     private const AGGREGATES = 'COUNT|SUM|AVG|MIN|MAX|GROUP_CONCAT';
 
     private Nsql $db;
@@ -1636,7 +1638,7 @@ class QueryBuilder
                 $value = $bindings[$m[1]];
                 $used[$m[1]] = true;
 
-                return $this->bind($value, $this->get_param_type($value), $counter, $params);
+                return $this->bind($value, $this->determine_param_type($value), $counter, $params);
             },
             $sql
         );
@@ -1724,7 +1726,7 @@ class QueryBuilder
             if (! $first) {
                 $part[] = ', ';
             }
-            $part[] = ['kind' => 'value', 'value' => $value, 'type' => $this->get_param_type($value)];
+            $part[] = ['kind' => 'value', 'value' => $value, 'type' => $this->determine_param_type($value)];
             $first = false;
         }
         $part[] = ')';
@@ -1768,7 +1770,7 @@ class QueryBuilder
             return $this->raw_part($value->sql, $value->bindings);
         }
 
-        $type = $this->get_param_type($value);
+        $type = $this->determine_param_type($value);
 
         if ($type === \PDO::PARAM_STR && ! $this->allow_empty_string && trim((string) $value) === '') {
             throw new \InvalidArgumentException("Boş string değeri kullanılamaz: {$column}");
@@ -1928,23 +1930,5 @@ class QueryBuilder
                 "FULL JOIN {$driver} sürücüsünde desteklenmiyor. LEFT JOIN ve RIGHT JOIN sonuçlarını union() ile birleştirin."
             );
         }
-    }
-
-    /**
-     * Parametre değerine uygun PDO tipini belirler
-     */
-    private function get_param_type(mixed $value): int
-    {
-        if (is_int($value)) {
-            return \PDO::PARAM_INT;
-        }
-        if (is_bool($value)) {
-            return \PDO::PARAM_BOOL;
-        }
-        if (is_null($value)) {
-            return \PDO::PARAM_NULL;
-        }
-
-        return \PDO::PARAM_STR;
     }
 }
