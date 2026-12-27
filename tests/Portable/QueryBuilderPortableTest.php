@@ -40,6 +40,20 @@ class QueryBuilderPortableTest extends PortableTestCase
         $this->assertCount(2, $rows);
     }
 
+    public function test_statement_is_reusable_after_a_failed_execution(): void
+    {
+        $insert = fn (string $sku) => $this->db->table('p_products')->insert_many([
+            ['sku' => $sku, 'name' => 'x', 'category' => null, 'price' => 1],
+        ]);
+        try {
+            $insert('A1');
+            $this->fail('Yinelenen sku kabul edildi');
+        } catch (\nsql\database\exceptions\QueryException) {
+        }
+
+        $this->assertSame(1, $insert('Z9'));
+    }
+
     public function test_aggregates(): void
     {
         $products = fn () => $this->db->table('p_products');

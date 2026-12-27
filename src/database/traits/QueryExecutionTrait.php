@@ -191,6 +191,8 @@ trait QueryExecutionTrait
 
                 return $stmt;
             } catch (PDOException $e) {
+                // pdo_sqlite hata veren statement'ı sıfırlamaz; cache'teki her sonraki kullanım "misuse" verir
+                $stmt->closeCursor();
                 $attempts++;
                 $this->handle_execution_error($e);
 

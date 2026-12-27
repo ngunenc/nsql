@@ -11,6 +11,10 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 ### Added
 - İmleçli sayfalamada geri yön: `cursor_paginate()` sonucu `prev_cursor` içerir (`Model` dahil). Önceki sürümlerin `next_cursor` değerleri çalışmaya devam eder.
 
+### Fixed
+
+- SQLite: hata veren bir sorgu, aynı SQL'in sonraki çağrılarını `bad parameter or other API misuse` hatasıyla bozmuyor.
+
 ## [3.4.1] - 2026-12-27
 
 ### Fixed
