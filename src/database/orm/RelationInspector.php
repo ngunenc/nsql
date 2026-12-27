@@ -20,7 +20,7 @@ final class RelationInspector
      * public, statik olmayan, parametresiz, alt sınıfta tanımlı; ve
      * - modelde `$allowed_relations` tanımlıysa o listede olmalı, değilse
      * - dönüş tipi Model alt sınıfı / array olarak bildirilmiş ve gövdesinde
-     *   `$this->belongs_to(` / `has_one(` / `has_many(` çağrısı bulunmalı.
+     *   `$this->belongs_to(` / `has_one(` / `has_many(` / `belongs_to_many(` çağrısı bulunmalı.
      *
      * @param class-string<Model> $class
      */
@@ -101,6 +101,6 @@ final class RelationInspector
         }
         $body = implode('', array_slice($lines, $start - 1, $end - $start + 1));
 
-        return preg_match('/\$this\s*->\s*(?:belongs_to|has_one|has_many)\s*\(/', $body) === 1;
+        return preg_match('/\$this\s*->\s*(?:belongs_to_many|belongs_to|has_one|has_many)\s*\(/', $body) === 1;
     }
 }

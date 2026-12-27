@@ -597,10 +597,43 @@ Model::first(?callable $scope = null, ?Nsql $db = null, array $with = []): ?stat
 Model::eager_load(array $models, string ...$relations): array
 ```
 
-- `belongs_to`, `has_one`, `has_many` desteklenir; ilişki metodu bu yardımcılardan birini döndürmüyorsa `InvalidArgumentException`.
+- `belongs_to`, `has_one`, `has_many`, `belongs_to_many` desteklenir; ilişki metodu bu yardımcılardan birini döndürmüyorsa `InvalidArgumentException`.
 - `has_many` scope'u (sıralama, filtre) toplu sorguya uygulanır; scope içindeki `limit()` ebeveyn başına değil toplam sonuca uygulanır.
 - 1000'den fazla anahtar parçalara bölünür (parça başına bir sorgu). Soft delete'li ilişkili modellerde silinmişler hariç tutulur.
 - Aynı yazara ait gönderiler aynı `Author` örneğini paylaşır.
+
+#### İç içe yollar (v3.1+)
+
+```php
+// Seviye başına 1 sorgu: gönderiler, yazarlar, profiller
+$posts = Post::get(null, $db, with: ['author.profile']);
+$author->load('posts.comments');
+```
+
+### Çoktan çoğa: `belongs_to_many` (v3.1+)
+
+```php
+class User extends Model
+{
+    // pivot role_user(user_id, role_id)
+    public function roles(): array { return $this->belongs_to_many(Role::class, scope: fn ($q) => $q->order_by('name')); }
+}
+```
+
+```php
+$this->belongs_to_many($class, $pivot_table, $foreign_pivot_key, $related_pivot_key, $local_key, $related_key, $scope);
+```
+
+Varsayılanlar: pivot tablo iki sınıfın snake_case adının alfabetik birleşimi, anahtarlar `<sınıf>_id`. Kendine referansta (`User` → `User`) iki pivot anahtarı da verilmelidir. Yükleme JOIN yerine iki sorgudur.
+
+```php
+$user->attach_related('roles', [1, 2], ['granted_by' => 9]); // eklenen bağ sayısı; var olanlar yinelenmez
+$user->detach_related('roles', 1);                           // silinen satır sayısı
+$user->detach_related('roles');                              // tüm bağlar ([] ise hiçbiri)
+$user->sync_related('roles', [2, 3]);                        // ['attached' => [3], 'detached' => [1]]
+```
+
+Kaydedilmemiş kayıtta yazma `LogicException` verir. Yazmalar transaction içindedir; yazmadan sonra yüklü ilişki bırakılır ve sonraki erişimde yeniden okunur. Eşzamanlı yazmalara karşı pivot tabloya `(user_id, role_id)` benzersiz indeksi ekleyin.
 
 ### Değişiklik takibi ve `exists` (v2.3.0+)
 
@@ -938,7 +971,7 @@ $log->pushHandler(new StreamHandler(__DIR__ . '/storage/logs/nsql.log', Logger::
 $db->set_logger($log);   // null = dahili dosya logger'ı (LOG_FILE)
 ```
 
-Hatalar `error`, yavaş sorgular `warning`, debug çıktıları `debug` seviyesinde iletilir. Context içindeki parametreler maskelenmiştir (`SENSITIVE_KEYS`).
+Hatalar `error`, yavaş sorgular ve model/migration uyarıları (v3.1+) `warning`, debug çıktıları `debug` seviyesinde iletilir. Context içindeki parametreler maskelenmiştir (`SENSITIVE_KEYS`).
 
 ### Sorgu dinleyicileri
 

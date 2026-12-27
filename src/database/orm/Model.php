@@ -32,6 +32,8 @@ use nsql\database\QueryBuilder;
  */
 abstract class Model implements \JsonSerializable
 {
+    use ManyToManyTrait;
+
     protected Nsql $db;
     protected string $table;
     protected string $primary_key = 'id';
@@ -80,7 +82,7 @@ abstract class Model implements \JsonSerializable
     /** eager_load(): ilişki metodu sorgu çalıştırmak yerine tanımını kaydeder */
     private bool $capturing_relation = false;
 
-    /** @var array{type: string, related: class-string<Model>, foreign_key: string, key: ?string, scope: ?callable}|null */
+    /** @var array{type: string, related: class-string<Model>, foreign_key: string, key: ?string, scope: ?callable, pivot?: string, related_pivot_key?: string, related_key?: ?string}|null */
     private ?array $captured_relation = null;
 
     public function __construct(?Nsql $db = null, array $attributes = [])
@@ -308,8 +310,8 @@ abstract class Model implements \JsonSerializable
 
     /**
      * İlişkileri model listesine toplu yükler: ilişki başına tek `WHERE anahtar IN (...)` sorgusu
-     * (N+1 yerine; 1000'den fazla anahtar parçalara bölünür). `belongs_to`, `has_one`, `has_many`
-     * desteklenir; has_many scope'u (sıralama, filtre) toplu sorguya uygulanır, scope içindeki
+     * (N+1 yerine; 1000'den fazla anahtar parçalara bölünür). `belongs_to`, `has_one`, `has_many`,
+     * `belongs_to_many` desteklenir; has_many scope'u (sıralama, filtre) toplu sorguya uygulanır, scope içindeki
      * LIMIT ise ebeveyn başına değil toplam sonuca uygulanır.
      *
      * İç içe yollar nokta ile yazılır (`posts.comments`): her seviye tek sorgudur; aynı ilk parçayı
@@ -334,6 +336,16 @@ abstract class Model implements \JsonSerializable
         foreach (self::relation_tree($relations) as $relation => $nested) {
             $definition = $models[0]->relation_definition($relation);
             $related = new $definition['related']($db);
+
+            if ($definition['type'] === 'belongs_to_many') {
+                $by_parent = self::related_by_parent($models, $definition, $related);
+                foreach ($models as $model) {
+                    $model->relations[$relation] = $by_parent[spl_object_id($model)] ?? [];
+                }
+                self::load_nested($models, $relation, $nested);
+
+                continue;
+            }
 
             if ($definition['type'] === 'belongs_to') {
                 $owner_key = $definition['key'] ?? $related->primary_key;
@@ -419,7 +431,8 @@ abstract class Model implements \JsonSerializable
     }
 
     /**
-     * @return array{type: string, related: class-string<Model>, foreign_key: string, key: ?string, scope: ?callable}
+     * @return array{type: string, related: class-string<Model>, foreign_key: string, key: ?string, scope: ?callable,
+     *     pivot?: string, related_pivot_key?: string, related_key?: ?string}
      */
     private function relation_definition(string $relation): array
     {
@@ -436,7 +449,7 @@ abstract class Model implements \JsonSerializable
         }
 
         return $probe->captured_relation ?? throw new \InvalidArgumentException(
-            static::class . "::{$relation}() belongs_to/has_one/has_many ile tanımlanmadığı için toplu yüklenemez."
+            static::class . "::{$relation}() belongs_to/has_one/has_many/belongs_to_many ile tanımlanmadığı için toplu yüklenemez."
         );
     }
 

@@ -6,6 +6,18 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-27
+
+### Added
+- ORM: çoktan çoğa ilişki `belongs_to_many()` ile `attach_related()`, `detach_related()`, `sync_related()`.
+- ORM: nokta yollu iç içe eager loading (`with: ['posts.comments']`, `load('posts.author')`).
+
+### Changed
+- `set_logger()` ile PSR-3 logger tanımlıysa model ve migration uyarıları da `error_log` yerine ona yazılır; migration uyarısındaki sürücü mesajı maskelenir.
+
+### Dikkat
+- `Model` alt sınıfınızda `belongs_to_many`, `attach_related`, `detach_related` veya `sync_related` adlı bir metod varsa adını değiştirin.
+
 ## [3.0.0] - 2026-12-27
 
 ### Added

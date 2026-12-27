@@ -32,6 +32,12 @@ class Author extends Model
         return $this->has_one(Profile::class);
     }
 
+    /** @return list<Tag> */
+    public function tags(): array
+    {
+        return $this->belongs_to_many(Tag::class, scope: fn ($q) => $q->order_by('name'));
+    }
+
     /** OR içeren scope: yalnızca bu yazarın kayıtlarına uygulanmalı */
     /** @return list<Post> */
     public function featured_posts(): array
@@ -105,6 +111,31 @@ class Profile extends Model
     protected string $table = 'p_profiles';
     protected array $guarded = ['id'];
     protected bool $timestamps = false;
+}
+
+class Tag extends Model
+{
+    protected string $table = 'p_tags';
+    protected array $fillable = ['name'];
+    protected bool $timestamps = false;
+    protected bool $soft_deletes = true;
+
+    /** @return list<Author> */
+    public function authors(): array
+    {
+        return $this->belongs_to_many(Author::class, 'author_tag', scope: fn ($q) => $q->order_by('name'));
+    }
+}
+
+/** Kendine referans: pivot anahtarları verilmeden ayırt edilemez */
+class Person extends Model
+{
+    protected string $table = 'p_authors';
+
+    public function friends(): array
+    {
+        return $this->belongs_to_many(Person::class);
+    }
 }
 
 class BlogCategory extends Model
@@ -215,6 +246,9 @@ class OrmPortableTest extends PortableTestCase
         ]);
         $this->create_table('p_posts', ['author_id INT NOT NULL', 'title VARCHAR(100) NOT NULL', 'deleted_at TIMESTAMP NULL']);
         $this->create_table('p_profiles', ['author_id INT NOT NULL', 'bio VARCHAR(200) NULL']);
+        $this->create_table('p_tags', ['name VARCHAR(30) NOT NULL', 'deleted_at TIMESTAMP NULL']);
+        $this->db->query('DROP TABLE IF EXISTS author_tag');
+        $this->db->query('CREATE TABLE author_tag (author_id INT NOT NULL, tag_id INT NOT NULL, note VARCHAR(50) NULL)');
         $this->create_table('p_articles', [
             'title VARCHAR(100) NOT NULL',
             'slug VARCHAR(100) NULL',
@@ -861,6 +895,140 @@ class OrmPortableTest extends PortableTestCase
 
         $this->expectException(\InvalidArgumentException::class);
         Author::eager_load([$author], 'save');
+    }
+
+    /** @return array<string, Tag> */
+    private function tags(string ...$names): array
+    {
+        $tags = [];
+        foreach ($names as $name) {
+            $tags[$name] = new Tag($this->db, ['name' => $name]);
+            $tags[$name]->save();
+        }
+
+        return $tags;
+    }
+
+    /**
+     * @param list<Model> $models
+     * @return list<string>
+     */
+    private static function names(array $models): array
+    {
+        return array_map(fn (Model $m) => (string) $m->name, $models);
+    }
+
+    public function test_belongs_to_many_lazy_loads_in_scope_order_without_soft_deleted(): void
+    {
+        $author = $this->author('A');
+        $tags = $this->tags('c', 'a', 'b', 'silinen');
+        $author->attach_related('tags', array_values($tags));
+        $tags['silinen']->delete();
+
+        $this->assertSame(['a', 'b', 'c'], self::names($author->tags));
+        $this->assertSame(['A'], self::names($tags['a']->authors));
+        $this->assertSame([], $this->author('B')->tags);
+        $this->assertSame([], (new Author($this->db))->tags());
+    }
+
+    public function test_belongs_to_many_eager_loads_with_two_queries(): void
+    {
+        $first = $this->author('A');
+        $second = $this->author('B');
+        $third = $this->author('C');
+        $tags = $this->tags('z', 'x', 'y');
+        $first->attach_related('tags', [$tags['z'], $tags['x']]);
+        $second->attach_related('tags', [$tags['y'], $tags['x']]);
+
+        $authors = [];
+        $queries = $this->capture_queries(function () use (&$authors): void {
+            $authors = Author::get(fn ($q) => $q->order_by('id'), $this->db, with: ['tags']);
+        });
+
+        $this->assertCount(3, $queries, 'yazarlar + pivot + etiketler');
+        $this->assertSame([['x', 'z'], ['x', 'y'], []], array_map(fn (Author $a) => self::names($a->tags), $authors));
+        $this->assertSame($authors[0]->tags[0], $authors[1]->tags[0], 'paylaşılan ilişkili örnek');
+
+        Author::eager_load($authors, 'tags.authors');
+        $this->assertSame(['A', 'B'], self::names($authors[0]->tags[0]->authors));
+    }
+
+    public function test_attach_and_detach_related(): void
+    {
+        $author = $this->author('A');
+        $tags = $this->tags('a', 'b', 'c');
+        $id = fn (string $name): int => (int) $tags[$name]->get_key();
+
+        $this->assertSame([], $author->tags);
+        $this->assertSame(2, $author->attach_related('tags', [$id('a'), $id('b'), $id('a')], ['note' => 'ilk']));
+        $this->assertFalse($author->relation_loaded('tags'), 'yazma sonrası eski ilişki düşer');
+        $this->assertSame(1, $author->attach_related('tags', [$id('a'), $id('c')]));
+        $this->assertSame(0, $author->attach_related('tags', $id('c')));
+        $this->assertSame(3, $this->db->table('author_tag')->count());
+        $this->assertSame(2, $this->db->table('author_tag')->where('note', '=', 'ilk')->count());
+
+        $this->assertSame(0, $author->detach_related('tags', []), 'boş dizi hiçbir şey silmez');
+        $this->assertSame(1, $author->detach_related('tags', $tags['a']));
+        $this->assertSame(['b', 'c'], self::names($author->tags));
+
+        $other = $this->author('B');
+        $other->attach_related('tags', $id('a'));
+        $this->assertSame(2, $author->detach_related('tags'));
+        $this->assertSame(1, $this->db->table('author_tag')->count(), 'başka ebeveynin bağı durur');
+    }
+
+    public function test_sync_related(): void
+    {
+        $author = $this->author('A');
+        $tags = $this->tags('a', 'b', 'c');
+        $id = fn (string $name): int => (int) $tags[$name]->get_key();
+        $author->attach_related('tags', [$id('a'), $id('b')]);
+
+        $changes = $author->sync_related('tags', [$id('b'), $id('c')]);
+
+        $this->assertEquals([$id('c')], $changes['attached']);
+        $this->assertEquals([$id('a')], $changes['detached']);
+        $this->assertSame(['b', 'c'], self::names($author->tags));
+        $this->assertSame(['attached' => [], 'detached' => []], $author->sync_related('tags', [$id('c'), $id('b')]));
+
+        $author->sync_related('tags', []);
+        $this->assertSame([], $author->tags);
+    }
+
+    public function test_related_writes_reject_invalid_input(): void
+    {
+        $author = $this->author('A');
+        $tag = $this->tags('a')['a'];
+        $cases = [
+            'kaydedilmemiş ebeveyn' => [\LogicException::class, fn () => (new Author($this->db))->attach_related('tags', 1)],
+            'çoktan çoğa olmayan ilişki' => [\InvalidArgumentException::class, fn () => $author->attach_related('posts', 1)],
+            'ilişki olmayan metod' => [\InvalidArgumentException::class, fn () => $author->sync_related('save', [1])],
+            'boş anahtar' => [\InvalidArgumentException::class, fn () => $author->attach_related('tags', [''])],
+            'null anahtar' => [\InvalidArgumentException::class, fn () => $author->sync_related('tags', [null])],
+            'yanlış sınıf' => [\InvalidArgumentException::class, fn () => $author->attach_related('tags', $author)],
+            'kaydedilmemiş ilişkili' => [\InvalidArgumentException::class, fn () => $author->attach_related('tags', new Tag($this->db))],
+            'kendine referans' => [\InvalidArgumentException::class, fn () => Person::find($author->get_key(), $this->db)->friends()],
+        ];
+        foreach ($cases as $name => [$expected, $call]) {
+            try {
+                $call();
+                $this->fail("Kabul edildi: {$name}");
+            } catch (\LogicException $e) {
+                $this->assertInstanceOf($expected, $e, $name);
+            }
+        }
+        $this->assertSame(0, $this->db->table('author_tag')->count());
+
+        // Ek kolon anahtarları ezemez; hatalı kolon hiçbir şey bırakmaz
+        $author->attach_related('tags', $tag, ['author_id' => 999]);
+        $this->assertSame(1, $this->db->table('author_tag')->where('author_id', '=', $author->get_key())->count());
+        $author->detach_related('tags');
+        try {
+            $author->attach_related('tags', $tag, ['olmayan_kolon' => 1]);
+            $this->fail('Olmayan kolon hata vermeli');
+        } catch (\nsql\database\exceptions\QueryException) {
+            $this->assertSame(0, $this->db->table('author_tag')->count());
+        }
     }
 
     public function test_table_name_resolution_modes(): void

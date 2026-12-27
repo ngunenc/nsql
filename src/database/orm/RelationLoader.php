@@ -2,6 +2,7 @@
 
 namespace nsql\database\orm;
 
+use nsql\database\Nsql;
 use nsql\database\QueryBuilder;
 
 /**
@@ -33,5 +34,30 @@ final class RelationLoader
         }
 
         return $groups;
+    }
+
+    /**
+     * @param array<string, mixed> $definition belongs_to_many tanımı
+     * @param list<mixed> $parents
+     * @return list<array{mixed, mixed}> [ebeveyn anahtarı, ilişkili anahtar]
+     */
+    public static function fetch_pivot(Nsql $db, array $definition, array $parents): array
+    {
+        $parent_column = $definition['foreign_key'];
+        $related_column = $definition['related_pivot_key'];
+        $pairs = [];
+        foreach (array_chunk($parents, self::CHUNK_SIZE) as $chunk) {
+            $rows = $db->table($definition['pivot'])
+                ->select($parent_column, $related_column)
+                ->where_in($parent_column, $chunk)
+                ->get();
+            foreach ($rows as $row) {
+                if ($row->{$related_column} !== null) {
+                    $pairs[] = [$row->{$parent_column}, $row->{$related_column}];
+                }
+            }
+        }
+
+        return $pairs;
     }
 }
