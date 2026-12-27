@@ -23,9 +23,10 @@ abstract class SchemaGrammar
     abstract protected function auto_increment_column(string $quoted_name): string;
 
     /**
+     * @param string $stored_name Kolonun derleme anında veritabanındaki adı (rename_column öncesi)
      * @return list<string> change() işaretli kolonun ifadeleri
      */
-    abstract protected function change_column(TableBlueprint $table, ColumnDefinition $column): array;
+    abstract protected function change_column(TableBlueprint $table, ColumnDefinition $column, string $stored_name): array;
 
     /** @return list<string> */
     public function create(TableBlueprint $table): array
@@ -111,7 +112,7 @@ abstract class SchemaGrammar
                 throw new \LogicException('Var olan tabloya id() eklenemez veya değiştirilemez.');
             }
             if ($column->is_change()) {
-                array_push($statements, ...$this->change_column($table, $column));
+                array_push($statements, ...$this->change_column($table, $column, self::stored_name($table, $column->name)));
 
                 continue;
             }
@@ -119,6 +120,17 @@ abstract class SchemaGrammar
         }
 
         return [...$statements, ...$added, ...$this->create_indexes($table)];
+    }
+
+    private static function stored_name(TableBlueprint $table, string $name): string
+    {
+        foreach (array_reverse($table->renamed_columns()) as [$from, $to]) {
+            if (strcasecmp($to, $name) === 0) {
+                $name = $from;
+            }
+        }
+
+        return $name;
     }
 
     protected function add_column(TableBlueprint $table, ColumnDefinition $column): string

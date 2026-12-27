@@ -250,7 +250,20 @@ class SchemaBuilderPortableTest extends PortableTestCase
         $this->schema->create('b_items', fn (TableBlueprint $t) => $t->id());
 
         $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Otomatik artan');
         $this->schema->table('b_items', fn (TableBlueprint $t) => $t->integer('id')->change());
+    }
+
+    public function test_change_rejects_renamed_auto_increment_column(): void
+    {
+        $this->schema->create('b_items', fn (TableBlueprint $t) => $t->id());
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Otomatik artan');
+        $this->schema->table('b_items', function (TableBlueprint $t): void {
+            $t->rename_column('id', 'code');
+            $t->integer('code')->change();
+        });
     }
 
     public function test_invalid_definitions_are_rejected_before_any_statement(): void

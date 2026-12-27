@@ -43,7 +43,7 @@ final class SqliteSchemaGrammar extends SchemaGrammar
         return parent::add_column($table, $column);
     }
 
-    protected function change_column(TableBlueprint $table, ColumnDefinition $column): array
+    protected function change_column(TableBlueprint $table, ColumnDefinition $column, string $stored_name): array
     {
         throw new \LogicException('SQLite change() henüz desteklenmiyor.');
     }

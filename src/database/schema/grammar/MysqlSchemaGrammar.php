@@ -60,12 +60,12 @@ final class MysqlSchemaGrammar extends SchemaGrammar
     }
 
     /** MODIFY kolonun tamamını yeniden yazar: yorum ve kolona özel collation korunmaz */
-    protected function change_column(TableBlueprint $table, ColumnDefinition $column): array
+    protected function change_column(TableBlueprint $table, ColumnDefinition $column, string $stored_name): array
     {
         $statement = $this->pdo()->prepare(
             'SELECT EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?'
         );
-        $statement->execute([$table->table, $column->name]);
+        $statement->execute([$table->table, $stored_name]);
         $extra = $statement->fetchColumn();
         $statement->closeCursor();
         if (is_string($extra) && stripos($extra, 'auto_increment') !== false) {

@@ -41,13 +41,13 @@ final class PgsqlSchemaGrammar extends SchemaGrammar
     }
 
     /** Tam tanım uygulanır: tanımda varsayılan yoksa eskisi kaldırılır */
-    protected function change_column(TableBlueprint $table, ColumnDefinition $column): array
+    protected function change_column(TableBlueprint $table, ColumnDefinition $column, string $stored_name): array
     {
         $statement = $this->pdo()->prepare(
             'SELECT column_default, is_identity FROM information_schema.columns
              WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?'
         );
-        $statement->execute([$table->table, $column->name]);
+        $statement->execute([$table->table, $stored_name]);
         $current = $statement->fetch(PDO::FETCH_ASSOC);
         $statement->closeCursor();
         if (is_array($current) && (str_starts_with((string) $current['column_default'], 'nextval(') || $current['is_identity'] === 'YES')) {
