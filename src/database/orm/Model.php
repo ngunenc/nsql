@@ -312,6 +312,9 @@ abstract class Model implements \JsonSerializable
      * desteklenir; has_many scope'u (sıralama, filtre) toplu sorguya uygulanır, scope içindeki
      * LIMIT ise ebeveyn başına değil toplam sonuca uygulanır.
      *
+     * İç içe yollar nokta ile yazılır (`posts.comments`): her seviye tek sorgudur; aynı ilk parçayı
+     * paylaşan yollar (`posts`, `posts.comments`) o seviyeyi bir kez yükler.
+     *
      * @param list<static> $models
      * @return list<static>
      * @throws \InvalidArgumentException İlişki metodu yoksa veya bu yardımcılarla tanımlanmamışsa
@@ -328,7 +331,7 @@ abstract class Model implements \JsonSerializable
         }
 
         $db = $models[0]->db;
-        foreach ($relations as $relation) {
+        foreach (self::relation_tree($relations) as $relation => $nested) {
             $definition = $models[0]->relation_definition($relation);
             $related = new $definition['related']($db);
 
@@ -342,6 +345,7 @@ abstract class Model implements \JsonSerializable
                     $value = $model->attributes[$definition['foreign_key']] ?? null;
                     $model->relations[$relation] = $value === null ? null : ($by_key[(string) $value] ?? null);
                 }
+                self::load_nested($models, $relation, $nested);
 
                 continue;
             }
@@ -357,9 +361,61 @@ abstract class Model implements \JsonSerializable
                 $group = $value === null ? [] : ($groups[(string) $value] ?? []);
                 $model->relations[$relation] = $definition['type'] === 'has_one' ? ($group[0] ?? null) : $group;
             }
+            self::load_nested($models, $relation, $nested);
         }
 
         return $models;
+    }
+
+    /**
+     * ['posts', 'posts.comments.author'] => ['posts' => ['comments.author']]
+     *
+     * @param array<string> $paths
+     * @return array<string, list<string>>
+     */
+    private static function relation_tree(array $paths): array
+    {
+        $tree = [];
+        foreach ($paths as $path) {
+            $segments = explode('.', $path);
+            if (in_array('', $segments, true)) {
+                throw new \InvalidArgumentException("Geçersiz ilişki yolu: '{$path}'");
+            }
+            $head = array_shift($segments);
+            $tree[$head] ??= [];
+            if ($segments !== []) {
+                $tree[$head][] = implode('.', $segments);
+            }
+        }
+
+        return $tree;
+    }
+
+    /**
+     * Yüklenmiş ilişkideki modellerin alt ilişkilerini yükler. Birden çok ebeveynin paylaştığı
+     * örnek (belongs_to) bir kez işlenir.
+     *
+     * @param array<Model> $models
+     * @param list<string> $nested
+     */
+    private static function load_nested(array $models, string $relation, array $nested): void
+    {
+        if ($nested === []) {
+            return;
+        }
+        $children = [];
+        foreach ($models as $model) {
+            $loaded = $model->relations[$relation] ?? [];
+            foreach (is_array($loaded) ? $loaded : [$loaded] as $child) {
+                if ($child instanceof self) {
+                    $children[spl_object_id($child)] = $child;
+                }
+            }
+        }
+        if ($children !== []) {
+            $children = array_values($children);
+            $children[0]::eager_load($children, ...$nested);
+        }
     }
 
     /**
@@ -953,11 +1009,12 @@ abstract class Model implements \JsonSerializable
      */
     public function load(string ...$relations): static
     {
-        foreach ($relations as $relation) {
+        foreach (self::relation_tree($relations) as $relation => $nested) {
             if (! RelationInspector::is_relation_method(static::class, $relation)) {
                 throw new \InvalidArgumentException(static::class . "::{$relation}() bir ilişki metodu değil.");
             }
             $this->relations[$relation] = $this->{$relation}();
+            self::load_nested([$this], $relation, $nested);
         }
 
         return $this;

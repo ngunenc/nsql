@@ -791,6 +791,60 @@ class OrmPortableTest extends PortableTestCase
         $this->db->clear_query_listeners();
     }
 
+    public function test_nested_eager_loading_uses_one_query_per_level(): void
+    {
+        $first = $this->author('A');
+        $second = $this->author('B');
+        foreach ([[$first, 'a1'], [$first, 'a2'], [$second, 'b1']] as [$author, $title]) {
+            (new Post($this->db, ['author_id' => $author->get_key(), 'title' => $title]))->save();
+        }
+        (new Profile($this->db, ['author_id' => $first->get_key(), 'bio' => 'A bio']))->save();
+
+        $posts = [];
+        $queries = $this->capture_queries(function () use (&$posts): void {
+            $posts = Post::get(fn ($q) => $q->order_by('id'), $this->db, with: ['author', 'author.profile', 'author.posts']);
+        });
+        $this->assertCount(4, $queries, 'gönderiler + yazarlar + profiller + yazarların gönderileri');
+
+        $lazy = $this->capture_queries(function () use ($posts): void {
+            $this->assertSame('A bio', $posts[1]->author->profile->bio);
+            $this->assertNull($posts[2]->author->profile);
+            $this->assertCount(2, $posts[0]->author->posts);
+        });
+        $this->assertSame([], $lazy);
+        $this->assertSame($posts[0]->author, $posts[1]->author);
+    }
+
+    public function test_load_supports_nested_paths(): void
+    {
+        $author = $this->author('A');
+        (new Post($this->db, ['author_id' => $author->get_key(), 'title' => 'a1']))->save();
+
+        $queries = $this->capture_queries(fn () => $author->load('posts.author', 'posts'));
+
+        $this->assertCount(2, $queries);
+        $this->assertSame('A', $author->posts[0]->author->name);
+    }
+
+    public function test_nested_eager_loading_with_empty_level_and_errors(): void
+    {
+        $author = $this->author('A');
+
+        $queries = $this->capture_queries(fn () => Author::eager_load([$author], 'posts.author'));
+        $this->assertCount(1, $queries, 'boş ara seviye için sorgu çalışmaz');
+        $this->assertSame([], $author->posts);
+
+        (new Post($this->db, ['author_id' => $author->get_key(), 'title' => 'a1']))->save();
+        foreach (['posts.save', 'posts.', '.posts'] as $path) {
+            try {
+                Author::eager_load([$author], $path);
+                $this->fail("Geçersiz ilişki yolu kabul edildi: {$path}");
+            } catch (\InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
     public function test_eager_load_on_existing_models_and_errors(): void
     {
         $author = $this->author();
