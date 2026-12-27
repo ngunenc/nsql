@@ -13,13 +13,13 @@ Packagist kullanılamıyorsa:
         }
     ],
     "require": {
-        "ngunenc/nsql": "^3.5.0"
+        "ngunenc/nsql": "^4.0"
     }
 }
 ```
 
 ```bash
-composer require ngunenc/nsql:^3.5.0 --prefer-dist --repository='{"type":"vcs","url":"https://github.com/ngunenc/nsql.git"}'
+composer require ngunenc/nsql:^4.0 --prefer-dist --repository='{"type":"vcs","url":"https://github.com/ngunenc/nsql.git"}'
 ```
 
 ### Güvenlik paketi (4.0+)

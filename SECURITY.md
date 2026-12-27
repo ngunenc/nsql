@@ -2,7 +2,7 @@
 
 ## Desteklenen sürümler
 
-Güvenlik düzeltmeleri yalnızca en güncel 3.x sürümüne uygulanır. Eski sürüm kullanıyorsanız önce güncelleyin.
+Güvenlik düzeltmeleri yalnızca en güncel 4.x sürümüne uygulanır. Eski sürüm kullanıyorsanız önce güncelleyin.
 
 ## Açık bildirme
 

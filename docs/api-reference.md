@@ -1,4 +1,4 @@
-# 📚 nsql API Referansı v3.5
+# 📚 nsql API Referansı v4.0
 
 ## 📑 İçindekiler
 
@@ -512,7 +512,7 @@ Kilitler oturum düzeyindedir; süreç ölürse veritabanı kilidi bırakır. Tr
 ```bash
 vendor/bin/nsql migrate --dry-run            # uygulanacakları listeler, çalıştırmaz (kayıt tablosu yoksa oluşturulur)
 vendor/bin/nsql migrate:rollback --step=2    # batch yerine son 2 migration'ı geri alır
-vendor/bin/nsql key:generate                 # ENCRYPTION_KEY=... yazar; dosyaya dokunmaz
+vendor/bin/nsql key:generate                 # ENCRYPTION_KEY=... yazar; dosyaya dokunmaz (ngunenc/nsql-security gerekir)
 vendor/bin/nsql cache:clear                  # redis/memcached query cache'ini geçersiz kılar
 ```
 
