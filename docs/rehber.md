@@ -77,6 +77,15 @@ $db->get_results("SELECT * FROM tablo");
 $db->debug();
 ```
 
+## 🧩 ORM, Şema ve İzleme (3.1+)
+
+- Büyük listelerde `paginate()` yerine `cursor_paginate()` kullanın: maliyet sayfa numarasıyla artmaz. `(sıralama kolonu, id)` indeksi ekleyin.
+- İlişkiye döngü içinde erişmeyin; `with: ['author.profile']` ile toplu yükleyin.
+- Şema değişikliklerini `$this->schema()` ile yazın. MySQL DDL'de örtük commit yapar; SQLite'ta `change()` tabloyu yeniden kurar. Üretimde önce yedek alın.
+- İzleme için `OpenTelemetryListener` ekleyin: parametreler dışarı gönderilmez.
+
+İmzalar ve sınırlar: [API referansı](api-reference.md). Çalışan örnekler: [Örnekler](examples.md).
+
 ## 📝 Örnekler
 
 ### Güvenli Oturum Yönetimi

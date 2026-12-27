@@ -261,6 +261,58 @@ vendor/bin/nsql migrate && vendor/bin/nsql schema:check
 
 Fark varsa komut `[HATA]` satırlarını yazar ve 1 ile çıkar; CI'da migration adımının arkasına eklenebilir. Ayrıntılar ve sürücü kapsamı: [API referansı](api-reference.md#-şema-doğrulama-v210).
 
+## 🧩 ORM, Şema ve İzleme (3.1+)
+
+### Çoktan çoğa ve iç içe yükleme
+
+```php
+class User extends Model
+{
+    // pivot: role_user(user_id, role_id)
+    public function roles(): array { return $this->belongs_to_many(Role::class); }
+}
+
+$users = User::get(null, $db, with: ['roles']);
+$user->attach_related('roles', [1, 2]);
+$user->sync_related('roles', [2]);
+
+$posts = Post::get(null, $db, with: ['author.profile']); // seviye başına 1 sorgu
+```
+
+### Sayfalama
+
+```php
+$page = Post::paginate(20, 1, db: $db);              // toplam sayfa bilgisiyle
+$first = Post::cursor_paginate(20, db: $db);         // büyük tablolar için
+$next = Post::cursor_paginate(20, $first['next_cursor'], db: $db);
+```
+
+İmleçli sayfalama yalnızca ileri yönlüdür; sıralama kolonunda NULL olmamalıdır.
+
+### Şema oluşturucu
+
+```php
+$this->schema()->create('tags', function (TableBlueprint $t) {
+    $t->id();
+    $t->string('name', 50);
+    $t->unique('name');
+});
+```
+
+SQLite'ta `change()` tabloyu yeniden kurar; sınırları için [API referansı](api-reference.md) "Şema oluşturucu" bölümüne bakın.
+
+### OpenTelemetry
+
+```bash
+composer require open-telemetry/api:^1.1
+```
+
+```php
+$db->on_query(new \nsql\database\monitoring\OpenTelemetryListener($tracer));
+```
+
+Parametreler gönderilmez, sorgu metnindeki değerler maskelenir.
+
 ## 🛡️ Güvenlik
 
 ### Prepared Statements 

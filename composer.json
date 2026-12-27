@@ -1,6 +1,7 @@
 {
 	"name": "ngunenc/nsql",
 	"description": "Modern PHP PDO veritabanı kütüphanesi (nsql) v3.4.1",
+	"keywords": ["database", "pdo", "mysql", "mariadb", "postgresql", "sqlite", "query-builder", "orm", "migrations"],
 	"type": "library",
 	"license": "MIT",
 	"authors": [

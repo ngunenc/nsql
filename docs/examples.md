@@ -10,6 +10,7 @@
 - [Migration ve Seed](#-migration-ve-seed)
 - [Performans Optimizasyonu](#-performans-optimizasyonu)
 - [Hata Yönetimi](#-hata-yönetimi)
+- [ORM, Şema ve İzleme (3.1+)](#-orm-şema-ve-i̇zleme-31)
 
 ## 🚀 Temel Kullanım
 
@@ -1223,6 +1224,61 @@ abstract class BaseRepository
         );
     }
 }
+```
+
+## 🧩 ORM, Şema ve İzleme (3.1+)
+
+```php
+use nsql\database\Nsql;
+use nsql\database\orm\Model;
+use nsql\database\schema\SchemaBuilder;
+use nsql\database\schema\TableBlueprint;
+
+class Role extends Model
+{
+    protected string $table = 'roles';
+}
+
+class User extends Model
+{
+    protected string $table = 'users';
+
+    public function roles(): array
+    {
+        return $this->belongs_to_many(Role::class, scope: fn ($q) => $q->order_by('name'));
+    }
+}
+
+$db = new Nsql();
+$schema = new SchemaBuilder($db);
+
+$schema->create('users', function (TableBlueprint $t) {
+    $t->id();
+    $t->string('name', 100);
+});
+$schema->create('roles', function (TableBlueprint $t) {
+    $t->id();
+    $t->string('name', 50);
+});
+$schema->create('role_user', function (TableBlueprint $t) {
+    $t->foreign_id('user_id');
+    $t->foreign_id('role_id');
+});
+$schema->table('users', fn (TableBlueprint $t) => $t->string('email', 150)->nullable());
+
+$db->table('users')->insert_many([['name' => 'Ayşe'], ['name' => 'Mehmet']]);
+$db->table('roles')->insert_many([['name' => 'admin'], ['name' => 'editor']]);
+
+$user = User::find(1, $db);
+$user->attach_related('roles', [1, 2]);
+$user->sync_related('roles', [2]);
+
+foreach (User::get(null, $db, with: ['roles']) as $u) {
+    echo $u->name, ': ', count($u->roles), PHP_EOL;
+}
+
+$first = User::cursor_paginate(1, db: $db);
+$next = User::cursor_paginate(1, $first['next_cursor'], db: $db);
 ```
 
 ---

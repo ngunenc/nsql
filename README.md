@@ -10,7 +10,8 @@
 - Otomatik bağlantı yönetimi 
 - Transaction desteği
 - İsimlendirilmiş çoklu bağlantı (`Nsql::connection('reporting')`) ve okuma/yazma ayrımı (replica)
-- Migration sistemi
+- Migration sistemi ve şema oluşturucu (`create` / `table`, tam ALTER)
+- ORM: ilişkiler (`belongs_to_many` dahil), iç içe eager loading, sayfalama
 
 ### Güvenlik
 - SQL injection koruması (PDO prepared statements, identifier quoting)
@@ -25,10 +26,11 @@
 - Statement cache, DSN başına süreç içi connection pool
 - İsteğe bağlı query cache (süreç içi, Redis veya Memcached)
 - Sabit bellekle büyük veri okuma: `get_yield()`, `chunk_by_id()`
+- İmleçli sayfalama: `cursor_paginate()` (OFFSET ve COUNT yok)
 
 ### Geliştirici Araçları
 - `vendor/bin/nsql`: migration, seed, şema kontrolü, anahtar üretimi, cache temizleme
-- Debug çıktısı, sorgu olayları, PSR-3 loglama
+- Debug çıktısı, sorgu olayları, PSR-3 loglama, OpenTelemetry span'leri
 - PHPUnit, PHPStan level 8, PSR-12
 
 ## 📋 Kurulum
@@ -175,6 +177,21 @@ $rows = $db->table('urunler')
 $toplam = $db->table('urunler')->sum('fiyat');
 ```
 
+### ORM, Şema ve İzleme
+
+```php
+$posts = Post::get(null, $db, with: ['author.profile']);       // iç içe eager loading
+$user->sync_related('roles', [2, 3]);                          // belongs_to_many
+$page = Post::cursor_paginate(20, db: $db);                    // imleçli sayfalama
+
+$schema = new \nsql\database\schema\SchemaBuilder($db);         // migration içinde: $this->schema()
+$schema->table('posts', fn ($t) => $t->string('slug', 100)->nullable());
+
+$db->on_query(new \nsql\database\monitoring\OpenTelemetryListener($tracer));
+```
+
+Ayrıntılar: [API referansı](docs/api-reference.md), [örnekler](docs/examples.md).
+
 ## 🧰 Komut Satırı
 
 ```bash
@@ -198,6 +215,7 @@ SQL injection koruması parametre bağlama ve tanımlayıcı doğrulamasıdır: 
 - [Ayrıntılı rehber](docs/rehber.md) (güvenlik, ORM, büyük veri, i18n)
 - [Örnekler](docs/examples.md)
 - [Teknik detaylar](docs/teknik-detay.md)
+- [Güvenlik açığı bildirimi](SECURITY.md)
 - [Değişiklik günlüğü](CHANGELOG.md) · [Sürüm geçişleri](UPGRADE.md)
 
 ## 🧪 Test ve Kalite
