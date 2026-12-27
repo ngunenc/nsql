@@ -6,6 +6,8 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-27
+
 ### Added
 - `scripts/sync_production.php --clean`: kaynakta olmayan dosyaları hedef `src/` altından siler.
 
