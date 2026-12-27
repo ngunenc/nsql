@@ -103,8 +103,9 @@ foreach ($sync_items as $item) {
         $result = sync_file($source_path, $target_path, $dry_run);
     }
 
+    $synced_files += $result['count'];
+
     if ($result['success']) {
-        $synced_files += $result['count'];
         echo "✓ $item senkronize edildi ({$result['count']} dosya)\n";
     } else {
         $errors[] = "$item: {$result['error']}";
@@ -207,9 +208,10 @@ HELP;
 function sync_directory(string $source, string $target, array $exclude_patterns, bool $dry_run): array
 {
     $count = 0;
+    $failures = [];
 
-    if (!$dry_run && !is_dir($target)) {
-        @mkdir($target, 0755, true);
+    if (!$dry_run && !is_dir($target) && !@mkdir($target, 0755, true) && !is_dir($target)) {
+        return ['success' => false, 'count' => 0, 'error' => 'Hedef dizin oluşturulamadı'];
     }
 
     $iterator = new RecursiveIteratorIterator(
@@ -235,15 +237,21 @@ function sync_directory(string $source, string $target, array $exclude_patterns,
         $target_file = $target . DIRECTORY_SEPARATOR . $relative_path;
 
         if ($file->isDir()) {
-            if (!$dry_run && !is_dir($target_file)) {
-                @mkdir($target_file, 0755, true);
+            if (!$dry_run && !is_dir($target_file) && !@mkdir($target_file, 0755, true) && !is_dir($target_file)) {
+                $failures[] = "$relative_path: Dizin oluşturulamadı";
             }
         } else {
             $result = sync_file($file->getPathname(), $target_file, $dry_run);
             if ($result['success']) {
                 $count += $result['count'];
+            } else {
+                $failures[] = "$relative_path: " . ($result['error'] ?? 'Bilinmeyen hata');
             }
         }
+    }
+
+    if ($failures !== []) {
+        return ['success' => false, 'count' => $count, 'error' => implode('; ', $failures)];
     }
 
     return ['success' => true, 'count' => $count];

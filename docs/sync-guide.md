@@ -94,7 +94,8 @@ Path'in var olduğundan emin olun (`realpath` ile çözülür).
 
 ### "Dosya kopyalanamadı"
 
-İzinler ve disk alanını kontrol edin.
+İzinler ve disk alanını kontrol edin. Kopyalanamayan her dosya ve oluşturulamayan her dizin adıyla listelenir,
+diğer dosyalar kopyalanmaya devam eder ve script `1` çıkış koduyla biter.
 
 ## Best practices
 
