@@ -325,6 +325,18 @@ for ($i = 0; $i < 1000; $i++) {
 }
 ```
 
+### Büyük veride hangi yöntem?
+
+| İhtiyaç | Yöntem | Dikkat |
+|---|---|---|
+| Sonuç belleğe sığıyor | `get_results()` | Tüm satırlar aynı anda bellekte |
+| Satır satır okuma, döngüde aynı bağlantıda sorgu yok (rapor, dışa aktarma) | `get_yield()` | Tek sorgu, sabit bellek. MySQL'de akış bitmeden aynı örnekte başka sorgu çalıştırılamaz |
+| Satır satır okuma, döngüde yazma/okuma var, tabloda benzersiz anahtar yok | `get_yield($sql, $params, unbuffered: false)` | LIMIT/OFFSET sayfaları; sorguda `LIMIT` olmamalı, `ORDER BY` verin |
+| Parça parça (dizi olarak) işleme, tabloda benzersiz anahtar var | `chunk_by_id()` | Önerilen yol: OFFSET yok, döngüde yazma güvenli. Anahtar benzersiz ve NULL olmayan olmalı |
+| Parça parça işleme, benzersiz anahtar yok | `get_chunk()` | LIMIT/OFFSET: büyük tabloda yavaşlar; döngüde satır silmek/eklemek satır atlatabilir |
+
+Sayfalı yöntemler (`get_chunk()`, `unbuffered: false`) `MAX_RESULT_SET_SIZE` sınırına tabidir.
+
 ## ⚠️ Hata Yönetimi
 
 

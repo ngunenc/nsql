@@ -232,10 +232,10 @@ set_throw_on_error(?bool $enabled): static   // null = THROW_ON_ERROR ayarı
 Nsql::escape_html(mixed $string): string
 
 // CSRF token oluşturma
-Nsql::generate_csrf_token(): string
+Nsql::csrf_token(): string
 
 // CSRF token doğrulama
-Nsql::validate_csrf(mixed $token): bool
+Nsql::validate_csrf(mixed $token, bool $consume = false): bool
 ```
 
 ## 🔧 Query Builder
@@ -648,7 +648,7 @@ class Post extends Model
 
     protected function on_deleted(): void
     {
-        AuditLogger::log('post_deleted', ['id' => $this->get_key()]);
+        error_log('post_deleted: ' . $this->get_key());
     }
 }
 ```

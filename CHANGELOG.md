@@ -1283,3 +1283,36 @@ Bu projeye katkıda bulunmak için:
 
 Bu proje MIT lisansı altında lisanslanmıştır. Detaylar için [LICENSE](LICENSE) dosyasına bakın.
 
+## Eski sürümler (1.5.0 ve öncesi)
+
+- v1.5.0 (2025-01-27)
+  - Thread-safe connection pool (file-based lock)
+  - SQL injection koruması iyileştirmeleri (LIMIT/OFFSET parametreleştirme, identifier quoting)
+  - Güvenli IP/HTTPS tespiti (get_client_ip, is_https)
+  - Exception handling iyileştirmeleri (exception wrapping, get_last_exception)
+  - Memory leak düzeltmeleri (generator, connection pool circular buffer)
+  - Cache invalidation race condition koruması
+  - LFU cache algoritması ve dinamik cache size
+  - Per-table TTL ve cache warming stratejileri
+  - Type hints ve PHPDoc iyileştirmeleri
+  - Magic number'lar config'e taşındı
+
+- v1.4.0
+  - Connection Pool optimizasyonları
+  - Memory Management iyileştirmeleri
+  - Cache performans optimizasyonları
+  - Query Analyzer caching
+  - Gelişmiş Error Handling
+
+- v1.1.0
+  - Query Cache özelliği eklendi
+  - Connection Pool desteği eklendi
+  - Gelişmiş debug sistemi
+  - Performans iyileştirmeleri
+
+| Sürüm   | Tarih        | Değişiklikler                                      |
+|---------|--------------|----------------------------------------------------|
+| 1.3.0   | 13.08.2025   | Redis önbellek entegrasyonu, gelişmiş migration sistemi, şema validasyonu, hata loglama iyileştirmeleri |
+| 1.2.0   | 01.07.2025   | PostgreSQL ve SQLite desteği, Query Builder geliştirmeleri, test altyapısı güncellemeleri |
+| 1.1.0   | 24.05.2025   | Query Cache, Connection Pool, debug sistemi, performans iyileştirmeleri |
+| 1.0.0   | 01.03.2025   | İlk kararlı sürüm, temel PDO wrapper, statement cache, güvenlik özellikleri |
