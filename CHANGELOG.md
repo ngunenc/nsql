@@ -6,6 +6,17 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-12-28
+
+### Fixed (güvenlik)
+- `KeyManager::rotate_key()`: bellekte eski anahtar tutan bir süreç döndürme yaptığında dosyadaki güncel anahtar arşivlenmeden eziliyordu; o anahtarla şifrelenen veri çözülemez hâle geliyordu. Artık ikisi de arşivlenir ve döndürmeyi yapan nesne ikisiyle de çözebilir.
+- Oturum: `regenerate_id()` sonrası saklanan eski kayıt, çıkış (`destroy()` / `Session::end()`), `login()` ve `SecurityManager::regenerate_session_id()` ile de silinir; önceden 60 saniyeye kadar geçerli kalıyordu. Cookie kullanılırken çıktı gönderildikten sonra silinemez (uyarı loglanır): bu çağrıları çıktıdan önce yapın.
+- `RateLimiter`: kilit bekleyen istek `last_update` değerini geriye yazıp limiti gevşetebiliyordu. Sonuç olarak sunucu saati ileri sıçrayıp düzeltilirse, etkilenen istemciler gerçek zaman yetişene kadar yeni hak kazanmaz.
+
+### Bilinen sınır
+- `check_rate_limit()` açık bir transaction içinde çağrılırsa rollback sayacı da geri alır; limiti transaction'dan önce denetleyin.
+- Çıkış isteği `regenerate_id()` sonrasındaki 60 saniyede eski ID ile gelirse yeni oturum silinmez (eski kayıt ardılını bilmez).
+
 ## [4.1.0] - 2026-12-28
 
 ### Changed

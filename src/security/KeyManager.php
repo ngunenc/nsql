@@ -281,6 +281,12 @@ class KeyManager
             // Eski key'i arşivle
             self::archive_key($old_key);
 
+            // $old_key bayat olabilir (başka süreç döndürmüş): üzerine yazılacak anahtar da arşivlenir
+            $stored = self::load_key_from_storage();
+            if ($stored !== null && $stored !== $old_key) {
+                self::archive_key($stored);
+            }
+
             // Yeni key'i kaydet
             self::save_key_to_storage($new_key);
         } finally {

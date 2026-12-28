@@ -31,6 +31,7 @@ class SecurityManager
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
+            SessionManager::destroy_predecessors();
         }
     }
 

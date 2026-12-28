@@ -84,6 +84,118 @@ class SessionManagerTest extends TestCase
         session_destroy();
     }
 
+    /**
+     * regenerate_id() eski kaydı 60 sn saklar; çıkış yapılınca o kopya da silinmeli.
+     */
+    #[RunInSeparateProcess]
+    public function test_destroy_also_removes_the_renewed_predecessor(): void
+    {
+        $this->prepare_session_ini();
+        $manager = new SessionManager(['send_headers' => false]);
+        $manager->start();
+        $_SESSION['user_id'] = 42;
+        $first = session_id();
+        $manager->regenerate_id();
+        $second = session_id();
+        $manager->regenerate_id();
+
+        $manager->destroy();
+
+        foreach ([$first, $second] as $old) {
+            session_id($old);
+            session_start();
+            $this->assertArrayNotHasKey('user_id', $_SESSION);
+            session_destroy();
+        }
+    }
+
+    #[RunInSeparateProcess]
+    public function test_login_removes_the_renewed_predecessor(): void
+    {
+        $this->prepare_session_ini();
+        $manager = new SessionManager(['send_headers' => false]);
+        $manager->start();
+        $_SESSION['user_id'] = 42;
+        $first = session_id();
+        $manager->regenerate_id();
+
+        $manager->login();
+        $current = session_id();
+        $this->assertSame(42, $_SESSION['user_id']);
+        session_write_close();
+
+        session_id($first);
+        session_start();
+        $this->assertArrayNotHasKey('user_id', $_SESSION);
+        session_destroy();
+
+        session_id($current);
+        session_start();
+        $this->assertSame(42, $_SESSION['user_id']);
+        session_destroy();
+    }
+
+    #[RunInSeparateProcess]
+    public function test_security_manager_regeneration_removes_the_renewed_predecessor(): void
+    {
+        $this->prepare_session_ini();
+        $manager = new SessionManager(['send_headers' => false]);
+        $manager->start();
+        $_SESSION['user_id'] = 42;
+        $first = session_id();
+        $manager->regenerate_id();
+
+        \nsql\security\SecurityManager::regenerate_session_id();
+        session_write_close();
+
+        session_id($first);
+        session_start();
+        $this->assertArrayNotHasKey('user_id', $_SESSION);
+        session_destroy();
+    }
+
+    /**
+     * Eski kayıtlar silinirken mevcut ID kilitsiz bırakılmamalı: önce yenilenir/silinir, sonra temizlenir.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function revoking_actions(): array
+    {
+        return ['login' => ['login'], 'destroy' => ['destroy'], 'wrapper' => ['wrapper']];
+    }
+
+    #[RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\DataProvider('revoking_actions')]
+    public function test_current_id_is_never_released_while_revoking_predecessors(string $action): void
+    {
+        $this->prepare_session_ini();
+        $handler = new class () extends \SessionHandler {
+            /** @var array<string> */
+            public array $written = [];
+
+            public function write(string $id, string $data): bool
+            {
+                $this->written[] = $id;
+
+                return parent::write($id, $data);
+            }
+        };
+        session_set_save_handler($handler, true);
+        $manager = new SessionManager(['send_headers' => false]);
+        $manager->start();
+        $manager->regenerate_id();
+        $current = session_id();
+        $handler->written = [];
+
+        match ($action) {
+            'login' => $manager->login(),
+            'destroy' => $manager->destroy(),
+            'wrapper' => \nsql\security\SecurityManager::regenerate_session_id(),
+        };
+
+        $this->assertNotContains($current, $handler->written);
+    }
+
     #[RunInSeparateProcess]
     public function test_ip_change_does_not_kill_session_by_default(): void
     {

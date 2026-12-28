@@ -284,6 +284,37 @@ class EncryptionTest extends TestCase
         }
     }
 
+    /**
+     * Uzun çalışan bir süreç bellekteki eski anahtarla rotasyon yaparsa, başka sürecin yazdığı
+     * güncel anahtar arşivlenmeden ezilmemeli (o anahtarla şifrelenen veri kaybolurdu).
+     */
+    public function test_rotation_with_stale_key_archives_the_stored_key_too(): void
+    {
+        $this->use_storage_key_only();
+        $stale = self::key();
+        KeyManager::save_key_to_storage($stale);
+        $current = KeyManager::rotate_key($stale)['new_key'];
+
+        KeyManager::rotate_key($stale);
+
+        $this->assertContains($current, KeyManager::get_decryption_keys());
+        $this->assertContains($stale, KeyManager::get_decryption_keys());
+    }
+
+    public function test_stale_instance_can_decrypt_with_the_stored_key_after_rotating(): void
+    {
+        $this->use_storage_key_only();
+        KeyManager::save_key_to_storage(self::key());
+        $stale = new Encryption();
+        $other = new Encryption();
+        $other->rotate_key();
+        $written_by_other = $other->encrypt('başka süreç');
+
+        $stale->rotate_key();
+
+        $this->assertSame('başka süreç', $stale->decrypt($written_by_other));
+    }
+
     public function test_storage_uses_single_base64_and_reads_legacy_double_base64(): void
     {
         $key = self::key();

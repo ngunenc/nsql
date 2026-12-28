@@ -138,8 +138,11 @@ class Encryption
     public function rotate_key(): array
     {
         $rotation_info = KeyManager::rotate_key($this->key);
-        array_unshift($this->previous_keys, $this->key);
         $this->key = $rotation_info['new_key'];
+        // Arşiv yeniden okunur: başka sürecin yazdığı anahtar da çözmede kullanılabilsin
+        $this->previous_keys = array_values(array_unique(
+            array_merge([$rotation_info['old_key']], KeyManager::get_decryption_keys(), $this->previous_keys)
+        ));
 
         return $rotation_info;
     }

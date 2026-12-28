@@ -428,6 +428,7 @@ $limiter->refill_rate(): float
 
 // Eski kayıtları siler (v2.3.0+); süre en az pencere kadardır, null = pencerenin 2 katı
 $limiter->purge(?int $older_than_seconds = null): int
+// Açık transaction içinde çağırmayın: rollback harcanan hakkı da geri alır.
 // options['purge_probability'] / RATE_LIMIT_PURGE_PROBABILITY (0-100, varsayılan 0): check_rate_limit() başına temizlik olasılığı
 ```
 

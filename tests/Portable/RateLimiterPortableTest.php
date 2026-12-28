@@ -45,6 +45,24 @@ class RateLimiterPortableTest extends PortableTestCase
         $this->assertTrue($limiter->check_rate_limit('client', str_repeat('t', 80)));
     }
 
+    /**
+     * Kilit bekleyen istek eski bir zaman damgası taşır: last_update geriye yazılırsa sonraki istek
+     * aynı süre için ikinci kez token kazanır.
+     */
+    public function test_stale_clock_does_not_grant_extra_tokens(): void
+    {
+        $now = 1_700_000_000;
+        $limiter = new RateLimiter($this->db, function () use (&$now): int {
+            return $now;
+        }, ['table' => $this->table, 'max_requests' => 1, 'window' => 10]);
+
+        $this->assertTrue($limiter->check_rate_limit('client'));
+        $now -= 10;
+        $this->assertFalse($limiter->check_rate_limit('client'));
+        $now += 10;
+        $this->assertFalse($limiter->check_rate_limit('client'));
+    }
+
     public function test_identifiers_are_case_sensitive(): void
     {
         $limiter = $this->limiter();

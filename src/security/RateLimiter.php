@@ -164,6 +164,9 @@ class RateLimiter implements RateLimiterInterface
     /**
      * Tabloyu oluşturur. check_rate_limit() ilk çağrıda bunu kendisi yapar; ancak MySQL'de DDL
      * açık transaction'ı örtük olarak commit eder, bu yüzden transaction içinde kullanılacaksa önceden çağırın.
+     *
+     * check_rate_limit() açık bir transaction içinde çağrılırsa harcanan hak o transaction'a bağlıdır:
+     * rollback sayacı da geri alır. Limiti transaction'dan önce denetleyin.
      */
     public function install(): void
     {
@@ -226,7 +229,9 @@ class RateLimiter implements RateLimiterInterface
                 throw new \RuntimeException('Rate limit kaydı okunamadı');
             }
 
-            $elapsed = max(0, $now - (int) $row['last_update']);
+            // Kilit beklerken $now eskimiş olabilir; zaman satır için geriye gitmez
+            $now = max($now, (int) $row['last_update']);
+            $elapsed = $now - (int) $row['last_update'];
             $tokens = min((float) $this->capacity, (float) $row['tokens'] + $elapsed * $this->refill_rate());
             $burst_count = (int) $row['burst_start'] === $now ? (int) $row['burst_count'] : 0;
             $total = (int) $row['total_requests'];

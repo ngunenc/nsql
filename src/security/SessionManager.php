@@ -256,6 +256,7 @@ class SessionManager
         }
 
         $old_session = $_SESSION;
+        $old_id = (string) session_id();
         if (! $delete_old) {
             // session_regenerate_id(false) mevcut veriyi eski ID'ye yazar; eski kopya işaretli kalır
             $_SESSION['_destroyed'] = time();
@@ -270,6 +271,18 @@ class SessionManager
         $_SESSION = $old_session;
         unset($_SESSION['_destroyed']);
         $_SESSION['_regenerated_at'] = time();
+
+        if (! $delete_old) {
+            // Çıkışta / oturum açmada silinebilmesi için; süresi dolanlar listeden düşer
+            $previous = array_filter(
+                (array) ($_SESSION['_previous_ids'] ?? []),
+                static fn (int $renewed_at): bool => time() - $renewed_at <= self::regenerate_grace
+            );
+            $previous[$old_id] = time();
+            $_SESSION['_previous_ids'] = $previous;
+        } else {
+            self::destroy_predecessors();
+        }
 
         return true;
     }
@@ -349,8 +362,10 @@ class SessionManager
     public function destroy(): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
+            $previous = self::previous_ids();
             session_unset();
             session_destroy();
+            self::destroy_records($previous);
             if (! headers_sent()) {
                 setcookie(
                     (string)session_name(),
@@ -367,6 +382,72 @@ class SessionManager
             }
         }
         $this->initialized = false;
+    }
+
+    /**
+     * regenerate_id() ile saklanan eski oturum kayıtlarını siler; yoksa eski ID grace süresince
+     * çıkıştan sonra da geçerli kalır. Mevcut ID yenilendikten SONRA çağrılmalı: temizlik sırasında
+     * oturum kapatılıp yeniden açılır ve o aradaki kilitsiz ID dışarıda bilinmemelidir.
+     *
+     * @internal SecurityManager::regenerate_session_id() da kullanır
+     */
+    public static function destroy_predecessors(): void
+    {
+        $previous = self::previous_ids();
+        if ($previous === [] || ! self::can_switch_session()) {
+            return;
+        }
+
+        unset($_SESSION['_previous_ids']);
+        $current = (string) session_id();
+        session_write_close();
+        self::destroy_records($previous);
+
+        session_id($current);
+        if (! session_start()) {
+            throw new RuntimeException('Session yeniden açılamadı');
+        }
+    }
+
+    /**
+     * @return array<string>
+     */
+    private static function previous_ids(): array
+    {
+        return array_map('strval', array_keys((array) ($_SESSION['_previous_ids'] ?? [])));
+    }
+
+    /**
+     * Açık oturum yokken verilen ID'lerin kayıtlarını siler.
+     *
+     * @param array<string> $ids
+     */
+    private static function destroy_records(array $ids): void
+    {
+        if ($ids === [] || ! self::can_switch_session()) {
+            return;
+        }
+
+        foreach ($ids as $id) {
+            session_id($id);
+            if (session_start()) {
+                session_destroy();
+            }
+        }
+    }
+
+    /**
+     * Cookie kullanılırken çıktı gönderildiyse başka oturuma geçilemez; yalnızca uyarı yazılır.
+     */
+    private static function can_switch_session(): bool
+    {
+        if (headers_sent() && filter_var(ini_get('session.use_cookies'), FILTER_VALIDATE_BOOLEAN)) {
+            error_log('nsql: çıktı gönderildiği için yenilenmiş eski oturumlar silinemedi');
+
+            return false;
+        }
+
+        return true;
     }
 
     public function get(string $key, mixed $default = null): mixed
