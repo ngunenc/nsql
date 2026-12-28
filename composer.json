@@ -1,6 +1,6 @@
 {
 	"name": "ngunenc/nsql",
-	"description": "Modern PHP PDO veritabanı kütüphanesi (nsql) v4.0.0",
+	"description": "Modern PHP PDO veritabanı kütüphanesi (nsql) v4.1.0",
 	"keywords": ["database", "pdo", "mysql", "mariadb", "postgresql", "sqlite", "query-builder", "orm", "migrations"],
 	"type": "library",
 	"license": "MIT",
@@ -12,12 +12,12 @@
 	"require": {
 		"php": ">=8.2",
 		"ext-mbstring": "*",
+		"ext-openssl": "*",
 		"ext-pdo": "*",
 		"psr/log": "^1.1 || ^2.0 || ^3.0",
 		"psr/simple-cache": "^1.0 || ^2.0 || ^3.0"
 	},
 	"suggest": {
-		"ngunenc/nsql-security": "Şifreleme, anahtar yönetimi, oturum/CSRF, hız sınırlama ve denetim kaydı (4.0'da ayrı pakete taşındı)",
 		"open-telemetry/api": "OpenTelemetryListener ile sorgu span'leri (^1.1)"
 	},
 	"autoload": {

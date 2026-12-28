@@ -131,10 +131,6 @@ class nsql_cli
 
     private function key_generate(): void
     {
-        if (! class_exists(KeyManager::class)) {
-            $this->error("key:generate için güvenlik paketi gerekli: composer require ngunenc/nsql-security");
-        }
-
         echo 'ENCRYPTION_KEY=' . KeyManager::generate_key() . "\n";
         fwrite(STDERR, "Anahtar hiçbir dosyaya yazılmadı; ortam değişkeninize veya .env dosyanıza ekleyin.\n");
     }
@@ -349,7 +345,7 @@ class nsql_cli
         echo "  seed:create <ad>     Yeni seeder oluştur\n";
         echo "  db:status            Veritabanı durumunu göster\n";
         echo "  schema:check         Şema tanımını canlı veritabanıyla karşılaştır (fark varsa çıkış kodu 1)\n";
-        echo "  key:generate         Yeni ENCRYPTION_KEY üret (ekrana yazar, dosyaya dokunmaz; nsql-security gerekir)\n";
+        echo "  key:generate         Yeni ENCRYPTION_KEY üret (ekrana yazar, dosyaya dokunmaz)\n";
         echo "  cache:clear          Paylaşılan query cache'i (redis/memcached) geçersiz kıl\n";
         echo "  help                 Bu yardım mesajını göster\n\n";
         echo "Seçenekler:\n";

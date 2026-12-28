@@ -4,7 +4,7 @@ README'den taşınan ayrıntılı kullanım notları. Başlangıç için [README
 
 ## 🛡️ Güvenlik
 
-> Bu bölümdeki CSRF, oturum, rate limit ve şifreleme yardımcıları **opsiyonel** `nsql\security` ad alanındadır; 4.0'dan beri ayrı pakettedir: `composer require ngunenc/nsql-security`. Veritabanı güvenliği (prepared statement, identifier doğrulama, log maskeleme) çekirdekte ve her zaman açıktır.
+> Bu bölümdeki CSRF, oturum, rate limit ve şifreleme yardımcıları **opsiyonel** `nsql\security` katmanındadır (v1.13.0+). Veritabanı güvenliği (prepared statement, identifier doğrulama, log maskeleme) çekirdekte ve her zaman açıktır.
 
 ### CSRF Koruması
 

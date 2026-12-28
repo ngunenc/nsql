@@ -1,6 +1,6 @@
 # Yükseltme Rehberi
 
-## 3.5 → 4.0
+## 3.5 → 4.x
 
 ### `insert()` artık `false` döndürmez (#74)
 
@@ -30,19 +30,14 @@ try {
 | `nsql\database\security\{QueryAnalyzer, SensitiveDataFilter, SqlText}` | `nsql\database\sql\…` |
 | `nsql\security\{IpResolver, PhpSecurityAdvisories}` | `nsql\database\support\…` |
 
-### Güvenlik sınıfları ayrı pakette (#110)
+### Güvenlik sınıfları: 4.1'e geçin
 
-`AuditLogger`, `Encryption`, `KeyManager`, `RateLimiter`, `RateLimiterInterface`, `RedisRateLimiter`, `SecurityManager`,
-`Session` ve `SessionManager` artık `ngunenc/nsql` ile gelmez. Kullanıyorsanız:
+4.0.0, `nsql\security` sınıflarını (`Session`, `Encryption`, `RateLimiter` vb.) içermez. 4.1.0 bunları geri getirir;
+3.x'ten doğrudan 4.1'e geçin, ek paket kurmayın:
 
 ```bash
-composer require ngunenc/nsql-security
+composer require ngunenc/nsql:^4.1
 ```
-
-- Ad alanı (`nsql\security`), yapılandırma anahtarları, veritabanı tablosu ve şifreli veri biçimi aynıdır; kod değişikliği gerekmez.
-- Anahtar dosyası yine uygulama kökünde (`storage/keys`) aranır.
-- `vendor/bin/nsql key:generate` paket kurulu değilse hata verir.
-- `ext-openssl` artık `ngunenc/nsql` gereksinimi değildir.
 
 ## 3.0 → 3.5
 

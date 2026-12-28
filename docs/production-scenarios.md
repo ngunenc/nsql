@@ -286,8 +286,6 @@ class WriteBehindCache
 
 **Çözüm:**
 
-> **4.0+:** `RateLimiter` ve `AuditLogger` ayrı pakettedir: `composer require ngunenc/nsql-security`. Ad alanı `nsql\security` değişmedi.
-
 ```php
 <?php
 // 1. Rate Limiting

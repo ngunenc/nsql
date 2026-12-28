@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use nsql\database\Config;
 use nsql\database\ConnectionPool;
+use nsql\security\SecurityManager;
 use nsql\database\sql\SensitiveDataFilter;
 use PHPUnit\Framework\TestCase;
 
@@ -317,6 +318,22 @@ class SensitiveDataFilterTest extends TestCase
 
         $this->assertSame('********', $filtered->password);
         $this->assertSame('secret', $obj->password);
+    }
+
+    public function test_security_manager_debug_log_is_masked(): void
+    {
+        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nsql_mask_' . uniqid('', true);
+        Config::set('log_dir', $dir);
+
+        SecurityManager::log_debug_info('login', ['user' => 'ali', 'password' => 'hunter2', 'token' => 'abc'], 'mask.txt');
+
+        $content = (string) file_get_contents($dir . DIRECTORY_SEPARATOR . 'mask.txt');
+        $this->assertStringNotContainsString('hunter2', $content);
+        $this->assertStringNotContainsString('"abc"', $content);
+        $this->assertStringContainsString('ali', $content);
+
+        @unlink($dir . DIRECTORY_SEPARATOR . 'mask.txt');
+        @rmdir($dir);
     }
 
     public function test_safe_connection_message_has_no_credentials(): void

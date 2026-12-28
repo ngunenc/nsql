@@ -173,9 +173,7 @@ $userSeeder->run();
 
 ## 🔒 Güvenlik Mekanizmaları
 
-> **4.0+:** Bu bölümdeki sınıflar ayrı pakettedir: `composer require ngunenc/nsql-security`. Ad alanı `nsql\security` değişmedi.
-
-### 1. Security Manager (`nsql-security`: src/SecurityManager.php)
+### 1. Security Manager (src/security/SecurityManager.php)
 
 Merkezi güvenlik yönetimi sağlar (opsiyonel `nsql\security` katmanı):
 
@@ -199,7 +197,7 @@ $encrypted = $security->encrypt($data);
 - Şifreleme anahtarlarını düzenli değiştirin
 - Audit logları düzenli kontrol edin
 
-### 2. Rate Limiter (`nsql-security`: src/RateLimiter.php)
+### 2. Rate Limiter (src/security/RateLimiter.php)
 
 Veritabanı destekli token bucket; MySQL, PostgreSQL ve SQLite'ta çalışır.
 

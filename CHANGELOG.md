@@ -6,6 +6,11 @@ Bu proje [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kullanır.
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-28
+
+### Changed
+- `nsql\security` sınıfları yeniden `ngunenc/nsql` içinde: 4.0.0'daki `ngunenc/nsql-security` ayrımı geri alındı. Ek paket gerekmez. `ext-openssl` yeniden zorunlu gereksinimdir.
+
 ## [4.0.0] - 2026-12-28
 
 ### Changed (geriye uyumsuz)

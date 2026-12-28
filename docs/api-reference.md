@@ -1,4 +1,4 @@
-# 📚 nsql API Referansı v4.0
+# 📚 nsql API Referansı v4.1
 
 ## 📑 İçindekiler
 
@@ -226,8 +226,6 @@ set_throw_on_error(?bool $enabled): static   // null = THROW_ON_ERROR ayarı
 
 #### Session / CSRF / XSS
 
-> **4.0+:** Bu sınıflar ayrı pakettedir: `composer require ngunenc/nsql-security`. Ad alanı `nsql\security` değişmedi.
-
 `Nsql` üzerinde değildir (3.0): `nsql\security\Session` ve `nsql\security\SecurityManager`.
 
 ```php
@@ -361,8 +359,6 @@ $results = $builder
 ```
 
 ## 🔒 Security Sınıfları
-
-> **4.0+:** Bu bölümdeki sınıflar ayrı pakettedir: `composer require ngunenc/nsql-security`. Ad alanı `nsql\security` değişmedi.
 
 ### Security Manager
 
@@ -512,7 +508,7 @@ Kilitler oturum düzeyindedir; süreç ölürse veritabanı kilidi bırakır. Tr
 ```bash
 vendor/bin/nsql migrate --dry-run            # uygulanacakları listeler, çalıştırmaz (kayıt tablosu yoksa oluşturulur)
 vendor/bin/nsql migrate:rollback --step=2    # batch yerine son 2 migration'ı geri alır
-vendor/bin/nsql key:generate                 # ENCRYPTION_KEY=... yazar; dosyaya dokunmaz (ngunenc/nsql-security gerekir)
+vendor/bin/nsql key:generate                 # ENCRYPTION_KEY=... yazar; dosyaya dokunmaz
 vendor/bin/nsql cache:clear                  # redis/memcached query cache'ini geçersiz kılar
 ```
 

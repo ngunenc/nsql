@@ -28,7 +28,7 @@ Kod PSR-12 biçimindedir; isimlendirmede PSR-1'den bilinçli olarak ayrılan nok
 | Exception metotları | `camelCase` (`Throwable` ile tutarlı) | `getQuery()`, `getContext()` |
 | Diğer metot ve özellikler | `snake_case` (PSR-1'den bilinçli sapma) | `get_results()`, `$primary_key` |
 | Sabitler | `snake_case` (config) veya `UPPER_CASE` | `Config::query_cache_timeout`, `FOREVER_TTL` |
-| Namespace | küçük harf | `nsql\database\orm`, `nsql\database\support` |
+| Namespace | küçük harf | `nsql\database\orm`, `nsql\security` |
 | Dosya adı | sınıf adıyla birebir aynı (PSR-4) | `QueryBuilder.php`, `QueryException.php` |
 
 - Zorunluluk: `composer lint` `src/` altında `PascalCase` sınıf adı ister (`Squiz.Classes.ValidClassName`);
